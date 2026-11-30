@@ -32,6 +32,7 @@ use core_privacy\local\request\userlist;
 use core_privacy\local\request\writer;
 use quiz_aigrader\privacy\provider;
 
+#[\PHPUnit\Framework\Attributes\CoversClass(\quiz_aigrader\privacy\provider::class)]
 /**
  * Unit tests for the quiz_aigrader privacy provider.
  *
@@ -40,7 +41,6 @@ use quiz_aigrader\privacy\provider;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @covers     \quiz_aigrader\privacy\provider
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\quiz_aigrader\privacy\provider::class)]
 final class privacy_provider_test extends \core_privacy\tests\provider_testcase {
     /** @var \stdClass The course used by the fixture. */
     protected $course;
