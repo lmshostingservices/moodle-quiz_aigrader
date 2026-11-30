@@ -10,6 +10,11 @@ The rest of what Moodle's plugin CI asks for. Nothing here changes how anything 
   are gone. The checker flags both, and it was the only thing still failing Code Checker.
   Nothing a site sees changes: a string's key, its text and the place it is used are all
   untouched.
+- **The built AMD files match their source again.** They had not since 5.1.1: they were
+  produced by a stand-in for Moodle's build that transpiled everything to ES5, where Moodle's
+  own Grunt keeps the modern syntax its supported browsers understand. Every built file in
+  this release comes from Moodle's own Grunt and has been checked, byte for byte, against
+  what the CI produces. The modules are a little smaller as a result.
 - **The AMD modules pass Moodle's ESLint with nothing left over.** The CI runs it with
   `--max-lint-warnings 0`, so a warning fails the build exactly as an error does. There were
   eighty-eight, almost all of them introduced by 5.1.1's rewrite, and they are why no release
@@ -47,6 +52,16 @@ Run them with the flags the workflow uses, too. It runs `phpcs --max-warnings 0`
 `phpdoc --max-warnings 0`, `grunt --max-lint-warnings 0` and `phpunit --fail-on-warning`. A
 local run that reports "0 errors" and some warnings is a red build, which is how four
 releases in a row were tagged, announced, and quietly produced no package at all.
+
+And build the AMD modules with Moodle's own Grunt, from inside the Moodle tree - never with
+anything that merely imitates it. A stand-in built here for a long time, and it was wrong:
+it read its own (absent) browser list rather than Moodle's, so it transpiled everything down
+to ES5 while Moodle's targets - Chrome 93 and newer and its peers - keep `const`, `let` and
+arrow functions. The committed build had therefore not matched the source since 5.1.1. No
+one found out, because Grunt's ESLint step failed first every single time and the check that
+compares the built files never ran. The two faults hid each other. `npm install` in the
+Moodle root is enough to build properly, once `shifter` is dropped from its package.json -
+it is a YUI tool, nothing to do with AMD, and its download is the only one that fails here.
 
 
 ## 5.1.4 - 2026-11-30
