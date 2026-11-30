@@ -151,6 +151,14 @@ define([], function() {
         return wrap;
     }
 
+    /**
+     * One element, with its class and its text already set.
+     *
+     * @param {String} tag
+     * @param {String} [className]
+     * @param {String} [text]
+     * @return {HTMLElement}
+     */
     function el(tag, className, text) {
         const node = document.createElement(tag);
         if (className) {
@@ -526,7 +534,8 @@ define([], function() {
                     message.textContent = (resp && resp.message) || str('critedit_failed');
                     save.textContent = str('critedit_save');
                     save.disabled = false;
-                    return;
+
+                    return false;
                 }
                 closeEditor(row);
                 showState(row, 'confirmed', resp.criteria, resp.confirmedtext, resp.since);
@@ -534,6 +543,8 @@ define([], function() {
                 if (button) {
                     button.focus();
                 }
+
+                return true;
             }).catch(() => {
                 message.textContent = str('critedit_failed');
                 save.textContent = str('critedit_save');
@@ -553,10 +564,13 @@ define([], function() {
                     if (!resp || !resp.ok) {
                         message.textContent = (resp && resp.message) || str('critedit_failed');
                         reset.disabled = false;
-                        return;
+
+                        return false;
                     }
                     closeEditor(row);
                     showState(row, 'required', [], '', 0);
+
+                    return true;
                 }).catch(() => {
                     message.textContent = str('critedit_failed');
                     reset.disabled = false;
@@ -584,20 +598,27 @@ define([], function() {
             .filter(r => r.dataset.exact === '1' && r.dataset.state !== 'confirmed');
         button.disabled = true;
         const failures = [];
+        // Everything that happens once the queue is empty, whether that is straight away or
+        // after the last question has been confirmed.
+        const finish = () => {
+            updateSummary();
+            failures.forEach(([failed, text]) => {
+                const cell = failed.querySelector('.aigrader-critcheck-notescell');
+                const note = el('p', 'aigrader-critcheck-failed', str('critedit_notconfirmed', text));
+                note.setAttribute('role', 'alert');
+                cell.insertBefore(note, cell.querySelector('.aigrader-critcheck-actions'));
+            });
+            if (failures.length) {
+                openEditor(failures[0][0]);
+            }
+
+            return true;
+        };
+
         const next = () => {
             const row = rows.shift();
             if (!row) {
-                updateSummary();
-                failures.forEach(([failed, text]) => {
-                    const cell = failed.querySelector('.aigrader-critcheck-notescell');
-                    const note = el('p', 'aigrader-critcheck-failed', str('critedit_notconfirmed', text));
-                    note.setAttribute('role', 'alert');
-                    cell.insertBefore(note, cell.querySelector('.aigrader-critcheck-actions'));
-                });
-                if (failures.length) {
-                    openEditor(failures[0][0]);
-                }
-                return Promise.resolve();
+                return finish();
             }
             const proposal = proposalOf(row);
             return post({
@@ -616,12 +637,20 @@ define([], function() {
                     row.dataset.exact = '0';
                     failures.push([row, (resp && resp.message) || str('critedit_failed')]);
                 }
+                // Walk on to the next question. Confirming them one after another, rather
+                // than all at once, is the whole point of this function.
+                // eslint-disable-next-line promise/no-callback-in-promise -- sequential by design.
                 return next();
             });
         };
-        next().catch(() => {
-            button.disabled = false;
-        });
+        // With nothing to confirm, next() has already finished and handed back a plain value
+        // rather than something to wait on, so there is nothing to catch.
+        const walking = next();
+        if (walking && typeof walking.catch === 'function') {
+            walking.catch(() => {
+                button.disabled = false;
+            });
+        }
     }
 
     return {

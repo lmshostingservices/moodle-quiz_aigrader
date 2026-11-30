@@ -1,5 +1,82 @@
 # Changelog
 
+## 5.1.5 - 2026-11-30
+
+The rest of what Moodle's plugin CI asks for. Nothing here changes how anything is marked.
+
+### Fixed
+- **The language file is in the order Moodle expects.** Its five hundred and ten strings are
+  now in alphabetical order, as core's are, and the section comments that sat between them
+  are gone. The checker flags both, and it was the only thing still failing Code Checker.
+  Nothing a site sees changes: a string's key, its text and the place it is used are all
+  untouched.
+- **The built AMD files match their source again.** They had not since 5.1.1: they were
+  produced by a stand-in for Moodle's build that transpiled everything to ES5, where Moodle's
+  own Grunt keeps the modern syntax its supported browsers understand. Every built file in
+  this release comes from Moodle's own Grunt and has been checked, byte for byte, against
+  what the CI produces. The modules are a little smaller as a result.
+- **The tests declare what they cover on every supported Moodle.** Each test class carries
+  both the `@covers` line in its docblock and PHPUnit 10's `#[CoversClass]` attribute, and
+  the attribute sat between the docblock and the class. On Moodle 5.0 and up that is read
+  correctly; on 4.4 and 4.5, where attributes are not consulted, it hid the docblock from the
+  checker entirely and every test method was reported as declaring no coverage. The attribute
+  now sits above the docblock, which both versions read. Nothing about the tests changed.
+- **The AMD modules pass Moodle's ESLint with nothing left over.** The CI runs it with
+  `--max-lint-warnings 0`, so a warning fails the build exactly as an error does. There were
+  eighty-eight, almost all of them introduced by 5.1.1's rewrite, and they are why no release
+  package has been built since. There are now none.
+- **The language strings are loaded from one list instead of two.** Eighty-five keys were
+  requested in one order and unpacked positionally in a second, hand-maintained list of the
+  same eighty-five names - the comment above it warned that the two "must stay in step". They
+  were in step, so nothing was being shown under the wrong name, but one edit in the wrong
+  place would have done it silently. Both are now built from a single list.
+- **No stray whitespace in the markup of a graded row.** Six of the warnings were over-long
+  `class="..."` attributes, and the obvious way to shorten a line - wrapping it - puts the
+  line break and its indentation inside the attribute, and so into the page. The class lists
+  are now named once at the top of the module and referenced. One such wrapped attribute had
+  been there since before this release; it is gone too, so the rendered HTML is very slightly
+  smaller than 5.1.4's.
+
+### Known, and deliberately left
+Three warnings are suppressed in place rather than fixed, each with its reason in the source:
+the two functions over Moodle's complexity limit - the feedback formatter and the grading
+response handler - and the browser `confirm()` that guards deleting a reference document.
+Splitting those functions changes what a learner reads and what happens on the marking path,
+and replacing that `confirm()` changes a destructive flow. None of that belongs in a release
+whose whole purpose is to change nothing. They are the next release's work.
+
+### A note for whoever ships the next one
+Run the checks where the plugin will actually live. Several of the Moodle coding standard's
+sniffs only run when the plugin sits inside a Moodle tree, so running them on a copy on its
+own reports a clean file and the CI then fails on the same code. Run
+`phpcs --standard=moodle` against the deployed copy under `mod/quiz/report/aigrader`, not
+against the source directory. The same is true of the AMD build: it resolves a module's name
+from its path inside the Moodle tree, so building it anywhere else either fails or bakes in
+the wrong name.
+
+Run them with the flags the workflow uses, too. It runs `phpcs --max-warnings 0`,
+`phpdoc --max-warnings 0`, `grunt --max-lint-warnings 0` and `phpunit --fail-on-warning`. A
+local run that reports "0 errors" and some warnings is a red build, which is how four
+releases in a row were tagged, announced, and quietly produced no package at all.
+
+Set `moodleBranch` when you run the checker, and run it once per supported branch. Several
+sniffs do nothing at all without it, and some behave differently per version: the one that
+caught the test annotations above is off below Moodle 5.0 and on above it. Check that your
+own moodle-cs actually contains the sniffs the CI runs, too - the build used here leaves the
+whole `moodle.PHPUnit` group out of the standard, so those sniffs stay silent unless the
+ruleset names them.
+
+And build the AMD modules with Moodle's own Grunt, from inside the Moodle tree - never with
+anything that merely imitates it. A stand-in built here for a long time, and it was wrong:
+it read its own (absent) browser list rather than Moodle's, so it transpiled everything down
+to ES5 while Moodle's targets - Chrome 93 and newer and its peers - keep `const`, `let` and
+arrow functions. The committed build had therefore not matched the source since 5.1.1. No
+one found out, because Grunt's ESLint step failed first every single time and the check that
+compares the built files never ran. The two faults hid each other. `npm install` in the
+Moodle root is enough to build properly, once `shifter` is dropped from its package.json -
+it is a YUI tool, nothing to do with AMD, and its download is the only one that fails here.
+
+
 ## 5.1.4 - 2026-11-30
 
 Nothing in this release changes how anything is marked. It is 5.1.3 made to pass Moodle's own

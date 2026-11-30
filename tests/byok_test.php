@@ -18,6 +18,7 @@ namespace quiz_aigrader;
 
 use quiz_aigrader\local\byok;
 
+#[\PHPUnit\Framework\Attributes\CoversClass(\quiz_aigrader\local\byok::class)]
 /**
  * Tests for grading on the site's own AI (Bring your own AI).
  *
@@ -26,7 +27,6 @@ use quiz_aigrader\local\byok;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @covers     \quiz_aigrader\local\byok
  */
-#[\PHPUnit\Framework\Attributes\CoversClass(\quiz_aigrader\local\byok::class)]
 final class byok_test extends \advanced_testcase {
     /** @var array Requests the mocked provider received. */
     protected $requests = [];
