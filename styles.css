@@ -5677,3 +5677,22 @@
 .aigrader-container .aigrader-table-wrapper {
     overflow-x: auto;
 }
+
+/* The information control beside each marking criteria state. The MDS Tooltip draws the
+   bubble; only the trigger's own placement is set here, never the component's internals. */
+.aigrader-container .aigrader-tip {
+    display: inline-flex;
+    gap: 4px;
+    align-items: center;
+}
+
+.aigrader-container .aigrader-tip-trigger {
+    flex: none;
+    padding: 2px;
+    line-height: 0;
+    color: var(--ag-ink-2);
+}
+
+.aigrader-container .aigrader-tip-bubble {
+    position: fixed;
+}

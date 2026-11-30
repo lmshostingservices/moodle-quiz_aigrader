@@ -131,6 +131,11 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
             ]]
         );
 
+        // The small explanations beside each marking criteria state. Loaded whenever the
+        // panel is on the page, confirmation required or not, because the words are for
+        // everyone who reads the panel rather than only for whoever can confirm.
+        $PAGE->requires->js_call_amd('quiz_aigrader/tips', 'init');
+
         // The editor in the Marking criteria check, where an assessor confirms each question's
         // criteria before they drive the breakdown.
         // Only a site that REQUIRES confirmation presents it as outstanding work. Where it
@@ -1796,8 +1801,10 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
             if (!$isconfirmed) {
                 foreach (\quiz_aigrader\local\criteria::warning_messages($resolved['warnings']) as $w) {
                     // With confirmation on, why the guidance cannot be used as written does not
-                    // matter: nothing is used until the assessor confirms it.
-                    if ($w['code'] !== 'none_found' && !($confirming && $w['code'] === 'uncertain')) {
+                    // matter: nothing is used until the assessor confirms it. Without it, the
+                    // row's own note already says what happens with guidance written as prose,
+                    // and saying the same thing twice in two tempers read as two faults.
+                    if ($w['code'] !== 'none_found' && $w['code'] !== 'uncertain') {
                         $notes[] = $w['message'];
                     }
                 }
@@ -1821,7 +1828,15 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
                 if ($uncertain) {
                     $notes[] = get_string('criteriacheck_uncertain_note', 'quiz_aigrader');
                 }
-                $flagged = $none || $uncertain || array_intersect(array_column($resolved['warnings'], 'code'), $attention);
+                // A question marked from its own guidance is not a question needing attention.
+                // There is nothing for an assessor to put right: the author wrote guidance, it
+                // is being used, and the assessor still approves every mark. Counting it as an
+                // issue put a site with ten prose marking guides in front of an amber panel
+                // saying ten of ten questions need attention, which was not true of any of them.
+                // What still counts: no marking guidance at all, so the criteria come from the
+                // question alone; and guidance whose own numbers do not work - too many or too
+                // few criteria, or marks that do not add up to the question's mark.
+                $flagged = $none || array_intersect(array_column($resolved['warnings'], 'code'), $attention);
             }
             if ($flagged) {
                 $issues++;
@@ -1886,28 +1901,40 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
                 $listed = $resolved['criteria'];
             }
 
+            // Every state carries the same small control explaining what it means. Only the
+            // odd one out having one would make the control itself read as a warning, which
+            // is the confusion this is here to settle.
+            $tipname = get_string('criteriacheck_what', 'quiz_aigrader');
             if ($confirming) {
                 if ($isconfirmed) {
                     $count = html_writer::span(
                         get_string('criteriacheck_confirmed', 'quiz_aigrader', count($state['criteria'])),
                         'mds-badge mds-badge--pill mds-badge--success aigrader-critcheck-pill'
                     );
+                    $tip = get_string('criteriacheck_tip_confirmed', 'quiz_aigrader');
                 } else {
                     $count = html_writer::span(
                         get_string($isstale ? 'criteriacheck_reconfirm' : 'criteriacheck_toconfirm', 'quiz_aigrader'),
                         'mds-badge mds-badge--pill mds-badge--warning aigrader-critcheck-pill aigrader-critcheck-pill-attention'
                     );
+                    $tip = get_string('criteriacheck_tip_toconfirm', 'quiz_aigrader');
                 }
             } else if ($none) {
                 $count = html_writer::span(
                     get_string('criteriacheck_none', 'quiz_aigrader'),
                     'mds-badge mds-badge--pill mds-badge--warning aigrader-critcheck-pill aigrader-critcheck-pill-attention'
                 );
+                $tip = get_string('criteriacheck_tip_none', 'quiz_aigrader');
             } else if ($uncertain) {
+                // Informational, not a warning. A question whose marking points were worked out
+                // from its own guidance is being marked the way its author asked for, and there
+                // is nothing for the assessor to put right. The amber this used to carry read as
+                // a fault, which is what sent a site looking for a way to hide the column.
                 $count = html_writer::span(
                     get_string('criteriacheck_uncertain', 'quiz_aigrader'),
-                    'mds-badge mds-badge--pill mds-badge--warning aigrader-critcheck-pill aigrader-critcheck-pill-attention'
+                    'mds-badge mds-badge--pill mds-badge--info aigrader-critcheck-pill'
                 );
+                $tip = get_string('criteriacheck_tip_uncertain', 'quiz_aigrader');
             } else {
                 $count = html_writer::span(
                     (string)count($resolved['criteria']),
@@ -1916,7 +1943,9 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
                             ? ' mds-badge--warning aigrader-critcheck-pill-attention'
                             : ' mds-badge--success')
                 );
+                $tip = get_string('criteriacheck_tip_exact', 'quiz_aigrader');
             }
+            $count = \quiz_aigrader\local\mds::explained($count, $tip, $tipname);
 
             $noteshtml = '';
             if ($listed) {

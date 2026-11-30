@@ -262,6 +262,58 @@ class criteria {
     }
 
     /**
+     * Whether an unmarked line of prose is a note to the assessor at the end of the criteria.
+     *
+     * A line without marks sitting next to a criterion is normally read as that criterion
+     * continued on a second line, which means the criterion as read is not the criterion as
+     * written and the whole set goes for review. That is right in the middle of a list. At the
+     * very end of one it is usually a note about the marking ("Accept any reasonable wording.",
+     * "Note: wording may vary."), and treating it as a broken criterion threw away a guide that
+     * was perfectly readable.
+     *
+     * The test is deliberately narrow, because the cost of getting it wrong is a criterion
+     * silently losing half of itself. All of these must hold:
+     *  - the line opens the way an instruction to the marker opens, not the way a description
+     *    continues, so "Must also reference the Act." is still read as a continuation;
+     *  - it is a whole sentence, and carries no marks, total or pick-list of its own;
+     *  - nothing marked follows it anywhere in the field, so it really is at the end;
+     *  - every criterion read so far carries its own marks, so there is no earlier gap.
+     *
+     * @param array $records The classified lines of the field.
+     * @param int $i The index of the line being considered.
+     * @param array $items The criteria read so far.
+     * @param array $rec The line being considered.
+     * @return bool
+     */
+    private static function is_trailing_note(array $records, int $i, array $items, array $rec): bool {
+        if (!$items) {
+            return false;
+        }
+        if (!preg_match('/^\p{Lu}/u', $rec['line']) || !preg_match('/[.?!]\s*$/u', $rec['line'])) {
+            return false;
+        }
+        if ($rec['colon'] || $rec['total'] !== null || $rec['pick'] !== null || $rec['permark']
+            || $rec['max'] !== null || preg_match(self::MARKS_RESIDUE, $rec['line'])) {
+            return false;
+        }
+        if (!preg_match(self::INSTRUCTION_LEAD, $rec['line']) && !preg_match(self::OTHER_HEADING, $rec['line'])) {
+            return false;
+        }
+        foreach ($items as $item) {
+            if ($item['max'] === null || $item['zero']) {
+                return false;
+            }
+        }
+        for ($j = $i + 1, $n = count($records); $j < $n; $j++) {
+            $type = $records[$j]['type'];
+            if (in_array($type, ['item', 'tablerow', 'tablehead', 'headmarked'], true)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
      * Find a question's marking criteria wherever its author put them.
      *
      * Sources are tried in order: Information for graders, then the question text, then
@@ -773,6 +825,16 @@ class criteria {
                         // task for the learner ("Review the attached roster."), not a criterion
                         // broken across lines.
                         if ($strict && !$after && preg_match('/[.?!:]\s*$/u', $rec['line'])) {
+                            $before = false;
+                        }
+                        // A note to the assessor at the end of a marking guide ("Accept any
+                        // reasonable wording.") is a record about how to mark, not a criterion
+                        // carried onto a second line: the criterion before it was complete, marks
+                        // and all, and nothing marked follows it. Without this, a guide an
+                        // assessor can read perfectly well was counted as laid out oddly and the
+                        // response was marked holistically instead of per criterion.
+                        if ($after && self::is_trailing_note($records, $i, $items, $rec)) {
+                            $after = false;
                             $before = false;
                         }
                         if (($after || $before) && (!$strict || $section === 'criteria')) {

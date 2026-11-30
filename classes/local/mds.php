@@ -235,6 +235,45 @@ class mds {
      * @return string
      */
     /**
+     * A badge with an information control beside it, explained by an MDS Tooltip.
+     *
+     * The tooltip is a convenience, never the only place the explanation lives: it cannot
+     * be hovered on a phone, so the full wording stays in the row's notes. The control is a
+     * real button with its own name, so it is reachable from the keyboard and announced as
+     * what it does rather than as "button".
+     *
+     * @param string $badge The badge markup, already built.
+     * @param string $tip The one-sentence explanation.
+     * @param string $label The control's accessible name.
+     * @return string
+     */
+    public static function explained(string $badge, string $tip, string $label): string {
+        $icon = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor"'
+            . ' stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+            . '<circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/>'
+            . '<line x1="12" y1="8" x2="12.01" y2="8"/></svg>';
+        $id = 'aigtip-' . substr(sha1($tip . $badge), 0, 8);
+
+        $trigger = \html_writer::tag('button', $icon, [
+            'type' => 'button',
+            'class' => 'mds-btn btn btn-ghost mds-btn--size-sm aigrader-tip-trigger',
+            'aria-label' => $label,
+            'aria-describedby' => $id,
+            'data-aigtip' => '1',
+        ]);
+        $bubble = \html_writer::div(
+            \html_writer::div(
+                \html_writer::span($tip, 'mds-tooltip__text'),
+                'mds-tooltip__content'
+            ),
+            'mds-tooltip__bubble mds-tooltip__bubble--light aigrader-tip-bubble',
+            ['id' => $id, 'role' => 'tooltip']
+        );
+
+        return \html_writer::span($badge . $trigger . $bubble, 'mds-tooltip aigrader-tip');
+    }
+
+    /**
      * Map an Essay Guard level onto the MDS Badge variant that carries the same meaning.
      *
      * @param string $level The level reported by the Essay Guard plugin.

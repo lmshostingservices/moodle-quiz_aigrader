@@ -1,5 +1,65 @@
 # Changelog
 
+## 5.1.2 - 2026-11-30
+
+### Changed
+- **The criteria column says where a breakdown came from in words, and explains itself.**
+  The column used to label an inferred breakdown `AI`, which read as a claim about who did
+  the marking. It is now **From guidance**, because that is what happened: the question's own
+  marking guidance was read and the marking points were worked out from it. Nothing about the
+  marking changed, only what the column says.
+
+  Every state in that column - confirmed, read as written, from guidance, no guidance,
+  awaiting confirmation - now carries a small question-mark button beside it. Hovering,
+  focusing or tapping it shows what that state means for the question in front of you and
+  what, if anything, you would do about it. It is a Moodle Design System tooltip, reached from
+  the keyboard and announced to a screen reader through `aria-describedby`.
+
+  The tooltip never holds anything that is not also written in the panel's own notes, so a
+  phone, which has no hover, hides nothing.
+
+- **From guidance reads as information, not as a warning.** It used to carry the same amber as
+  a question with no marking guidance at all, which made it look like a fault an assessor
+  could not act on. A question whose marking points were worked out from its own guidance is
+  being marked the way its author asked for, so it now reads as information. Nothing is marked
+  differently. A question that does need attention - no guidance found, or a confirmation
+  outstanding on a site that requires one - still carries amber.
+
+- **A question marked from its own guidance no longer counts as a question needing
+  attention.** The Marking criteria check counted every such question as an issue, so a site
+  whose marking guides are written as prose - which is most sites - opened the panel to
+  "10 of 10 questions in this queue need attention" when not one of them needed anything. The
+  count now covers what an assessor can actually act on: a question with no marking guidance
+  at all, and guidance whose own numbers do not work (too many or too few criteria, or marks
+  that do not add up to the question's mark). Where a site requires confirmation, the count is
+  the outstanding confirmations, exactly as before.
+
+### Fixed
+- **A marking guide that ends with a note to the assessor is now read as written.** A guide
+  such as
+
+  ```
+  1. Identifies the requirements (4 marks)
+  2. Explains the monitoring (3 marks)
+  3. Describes the reporting (3 marks)
+  Accept any reasonable wording.
+  ```
+
+  was counted as laid out oddly, because an unmarked line beside a criterion is normally that
+  criterion continued on a second line. The whole guide then went to be condensed and the
+  response was marked holistically, even though an assessor reading the screen could see three
+  criteria worth four, three and three.
+
+  The last line is now recognised as a record about how to mark rather than a criterion, and
+  the three criteria are used exactly as written. The test is deliberately narrow: the line
+  must open the way an instruction to the marker opens, be a whole sentence, carry no marks of
+  its own, have nothing marked after it anywhere in the field, and every criterion before it
+  must carry its own marks. A trailing line that reads as a description continuing
+  ("Must reference the Act by name."), a note in the middle of the list, a list with a gap in
+  it, and a note that carries marks of its own all still go for review, as before.
+
+  Seven cases covering each of those boundaries are in `tests/fixtures/criteria_plaintext.json`.
+
 ## 5.1.1 - 2026-11-30
 
 ### Fixed

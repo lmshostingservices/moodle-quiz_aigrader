@@ -407,6 +407,45 @@ final class report_render_test extends \advanced_testcase {
     }
 
     /**
+     * A question marked from its own guidance is not a question needing attention (5.1.2).
+     *
+     * Most marking guides are written as prose rather than as a list with marks beside each
+     * point. Those questions are marked against that guidance and the assessor still approves
+     * every mark, so there is nothing for anyone to put right. Counting them as issues put a
+     * site with ten such questions in front of an amber panel saying ten of ten needed
+     * attention, which is what sent a client looking for a way to hide the column.
+     */
+    public function test_guidance_in_prose_is_not_counted_as_needing_attention(): void {
+        global $DB;
+        set_config('criteria_confirmation', 0, 'quiz_aigrader');
+
+        $question = $DB->get_record('question', ['qtype' => 'essay'], '*', IGNORE_MULTIPLE);
+        // Guidance an assessor can read, with nothing wrong with it: no list and no marks, so
+        // the marking points are worked out from it rather than read off it.
+        $DB->set_field('qtype_essay_options', 'graderinfo',
+            '<p>A satisfactory response explains what active listening is, gives a workplace '
+            . 'example of it, and says why it matters to the person being listened to.</p>',
+            ['questionid' => $question->id]);
+        \question_bank::notify_question_edited($question->id);
+
+        $html = $this->render();
+
+        $this->assertStringContainsString(get_string('criteriacheck_uncertain', 'quiz_aigrader'), $html);
+        $this->assertStringContainsString(get_string('criteriacheck_ok', 'quiz_aigrader', 1), $html);
+        $this->assertStringNotContainsString('aigrader-critcheck-has-issues', $html);
+        $this->assertStringNotContainsString('aigrader-critcheck-flagged', $html);
+        // Informational, not amber: the pill carries no attention styling.
+        $this->assertStringNotContainsString('aigrader-critcheck-pill-attention', $html);
+        // And it explains itself where it stands.
+        $this->assertStringContainsString('data-aigtip', $html);
+        $this->assertStringContainsString(
+            get_string('criteriacheck_tip_uncertain', 'quiz_aigrader'),
+            $html
+        );
+        $this->assertStringContainsString('role="tooltip"', $html);
+    }
+
+    /**
      * The marking card says where the question's criteria came from, so an assessor who
      * cannot confirm anything still knows how much to trust the breakdown they approve.
      */

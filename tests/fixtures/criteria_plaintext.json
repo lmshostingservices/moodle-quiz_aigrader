@@ -217,13 +217,20 @@
  },
  {
   "id": "plain-trailing-prose",
-  "why": "Marked lines followed by a note to the assessor. The reader holds to its contract - every criterion carries its own marks - so an unmarked trailing line makes the set incomplete and the guidance goes to the grading service instead. Deliberate and unchanged since 5.0.6: recorded here so the day it changes, it changes on purpose",
+  "why": "Marked lines adding up to the question's mark, followed by a note to the assessor. Changed on purpose in 5.1.2: the note is a record about how to mark, not a criterion carried onto a second line, so the criteria are read as written. Before 5.1.2 the unmarked trailing line made the set incomplete and a guide the assessor could read plainly was marked holistically instead",
   "graderinfo": "Marking criteria:\n1. Identifies the hazard (4 marks)\n2. Explains the control (3 marks)\n3. Describes the report (3 marks)\nAccept any reasonable wording.",
   "questiontext": "",
   "generalfeedback": "",
   "maxmark": 10,
   "expect": {
-   "not_certain": true
+   "confidence": "certain",
+   "source": "graderinfo",
+   "count": 3,
+   "maxes": [
+    4,
+    3,
+    3
+   ]
   }
  },
  {
@@ -433,7 +440,7 @@
  {
   "id": "plain-cjk-marks",
   "why": "Marks written with full-width brackets, as typed in Chinese",
-  "graderinfo": "评分标准：\n1. 识别危险（4分）\n2. 解释控制措施（3分）\n3. 描述报告流程（3分）",
+  "graderinfo": "\u8bc4\u5206\u6807\u51c6\uff1a\n1. \u8bc6\u522b\u5371\u9669\uff084\u5206\uff09\n2. \u89e3\u91ca\u63a7\u5236\u63aa\u65bd\uff083\u5206\uff09\n3. \u63cf\u8ff0\u62a5\u544a\u6d41\u7a0b\uff083\u5206\uff09",
   "questiontext": "",
   "generalfeedback": "",
   "maxmark": 10,
@@ -446,6 +453,90 @@
     3,
     3
    ]
+  }
+ },
+ {
+  "id": "plain-trailing-note-nb",
+  "why": "The same note written as an N.B. line. Any opening that marks a line as an instruction to the marker counts, not just Accept",
+  "graderinfo": "Marking criteria:\n1. Identifies the hazard (4 marks)\n2. Explains the control (3 marks)\n3. Describes the report (3 marks)\nNote: wording may vary.",
+  "questiontext": "",
+  "generalfeedback": "",
+  "maxmark": 10,
+  "expect": {
+   "confidence": "certain",
+   "source": "graderinfo",
+   "count": 3,
+   "maxes": [
+    4,
+    3,
+    3
+   ]
+  }
+ },
+ {
+  "id": "plain-trailing-continuation",
+  "why": "A trailing line that reads as the description continuing, not as an instruction to the marker. The criterion as read would not be the criterion as written, so the set still goes for review: this is the line that keeps the 5.1.2 change narrow",
+  "graderinfo": "Marking criteria:\n1. Identifies the hazard (4 marks)\n2. Explains the control (3 marks)\n3. Describes the report (3 marks)\nMust reference the Act by name.",
+  "questiontext": "",
+  "generalfeedback": "",
+  "maxmark": 10,
+  "expect": {
+   "not_certain": true
+  }
+ },
+ {
+  "id": "plain-note-between-criteria",
+  "why": "A note in the middle of the list, not at the end. It sits beside criteria on both sides, so which criterion it belongs to cannot be read and the set goes for review",
+  "graderinfo": "Marking criteria:\n1. Identifies the hazard (4 marks)\nAccept any reasonable wording.\n2. Explains the control (3 marks)\n3. Describes the report (3 marks)",
+  "questiontext": "",
+  "generalfeedback": "",
+  "maxmark": 10,
+  "expect": {
+   "not_certain": true
+  }
+ },
+ {
+  "id": "plain-note-after-unmarked-criterion",
+  "why": "A trailing note where an earlier criterion carries no marks. The gap is a different problem and is untouched by the 5.1.2 change",
+  "graderinfo": "Marking criteria:\n1. Identifies the hazard\n2. Explains the control (3 marks)\n3. Describes the report (3 marks)\nAccept any reasonable wording.",
+  "questiontext": "",
+  "generalfeedback": "",
+  "maxmark": 10,
+  "expect": {
+   "not_certain": true
+  }
+ },
+ {
+  "id": "plain-note-marks-do-not-add-up",
+  "why": "A trailing note above marks that do not reach the question's mark. The note is set aside, and the total still does not add up, so the set goes for review",
+  "graderinfo": "Marking criteria:\n1. Identifies the hazard (4 marks)\n2. Explains the control (2 marks)\nAccept any reasonable wording.",
+  "questiontext": "",
+  "generalfeedback": "",
+  "maxmark": 10,
+  "expect": {
+   "not_certain": true
+  }
+ },
+ {
+  "id": "plain-trailing-note-as-list-item",
+  "why": "The note typed as the next numbered line. A list that contains an instruction to the marker goes for review, as it did before 5.1.2: the change is about prose after the list, not about lines inside it",
+  "graderinfo": "Marking criteria:\n1. Identifies the hazard (4 marks)\n2. Explains the control (3 marks)\n3. Describes the report (3 marks)\n4. Accept any reasonable wording.",
+  "questiontext": "",
+  "generalfeedback": "",
+  "maxmark": 10,
+  "expect": {
+   "not_certain": true
+  }
+ },
+ {
+  "id": "plain-trailing-note-with-marks",
+  "why": "A trailing line that opens like a note but carries marks of its own. It is a criterion, and the set no longer adds up, so it goes for review",
+  "graderinfo": "Marking criteria:\n1. Identifies the hazard (4 marks)\n2. Explains the control (3 marks)\n3. Describes the report (3 marks)\nAccept a named regulator (2 marks).",
+  "questiontext": "",
+  "generalfeedback": "",
+  "maxmark": 10,
+  "expect": {
+   "not_certain": true
   }
  }
 ]
