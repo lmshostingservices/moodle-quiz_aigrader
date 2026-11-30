@@ -1,5 +1,35 @@
 # Changelog
 
+## 5.1.5 - 2026-11-30
+
+The rest of what Moodle's plugin CI asks for. Nothing here changes how anything is marked.
+
+### Fixed
+- **The language file is in the order Moodle expects.** Its five hundred and ten strings are
+  now in alphabetical order, as core's are, and the section comments that sat between them
+  are gone. The checker flags both, and it was the only thing still failing Code Checker.
+  Nothing a site sees changes: a string's key, its text and the place it is used are all
+  untouched.
+- **Six over-long lines and a missing JSDoc comment in the AMD modules.** The CI runs
+  Moodle's own ESLint over `amd/src`, and those six lines and one undocumented function were
+  the errors in it.
+- **No stray whitespace in the markup of a graded row.** All six over-long lines were long
+  `class="..."` attributes, and the obvious way to shorten a line - wrapping it - puts the
+  line break and its indentation inside the attribute, and so into the page. The class lists
+  are now named once at the top of the module and referenced, which meets the line limit
+  without touching the markup. One such wrapped attribute had been there since before this
+  release; it is gone too, so the rendered HTML is very slightly smaller than 5.1.4's.
+
+### A note for whoever ships the next one
+Run the checks where the plugin will actually live. Several of the Moodle coding standard's
+sniffs only run when the plugin sits inside a Moodle tree, so running them on a copy on its
+own reports a clean file and the CI then fails on the same code. Run
+`phpcs --standard=moodle` against the deployed copy under `mod/quiz/report/aigrader`, not
+against the source directory. The same is true of the AMD build: it resolves a module's name
+from its path inside the Moodle tree, so building it anywhere else either fails or bakes in
+the wrong name.
+
+
 ## 5.1.4 - 2026-11-30
 
 Nothing in this release changes how anything is marked. It is 5.1.3 made to pass Moodle's own
