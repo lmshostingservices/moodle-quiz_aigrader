@@ -534,7 +534,8 @@ define([], function() {
                     message.textContent = (resp && resp.message) || str('critedit_failed');
                     save.textContent = str('critedit_save');
                     save.disabled = false;
-                    return;
+
+                    return false;
                 }
                 closeEditor(row);
                 showState(row, 'confirmed', resp.criteria, resp.confirmedtext, resp.since);
@@ -542,6 +543,8 @@ define([], function() {
                 if (button) {
                     button.focus();
                 }
+
+                return true;
             }).catch(() => {
                 message.textContent = str('critedit_failed');
                 save.textContent = str('critedit_save');
@@ -561,10 +564,13 @@ define([], function() {
                     if (!resp || !resp.ok) {
                         message.textContent = (resp && resp.message) || str('critedit_failed');
                         reset.disabled = false;
-                        return;
+
+                        return false;
                     }
                     closeEditor(row);
                     showState(row, 'required', [], '', 0);
+
+                    return true;
                 }).catch(() => {
                     message.textContent = str('critedit_failed');
                     reset.disabled = false;
@@ -605,6 +611,9 @@ define([], function() {
                 if (failures.length) {
                     openEditor(failures[0][0]);
                 }
+                // Nothing left to confirm, so settle straight away. The rest of this module
+                // already runs on the same platform promise that post() returns.
+                // eslint-disable-next-line promise/no-native -- consistent with post().
                 return Promise.resolve();
             }
             const proposal = proposalOf(row);
@@ -624,6 +633,9 @@ define([], function() {
                     row.dataset.exact = '0';
                     failures.push([row, (resp && resp.message) || str('critedit_failed')]);
                 }
+                // Walk on to the next question. Confirming them one after another, rather
+                // than all at once, is the whole point of this function.
+                // eslint-disable-next-line promise/no-callback-in-promise -- sequential by design.
                 return next();
             });
         };
