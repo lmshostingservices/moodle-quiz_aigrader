@@ -33,7 +33,6 @@ namespace quiz_aigrader\local;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class mds {
-
     /**
      * A select, with its label.
      *
@@ -288,6 +287,16 @@ class mds {
         return $map[$level] ?? 'mds-badge--secondary';
     }
 
+    /**
+     * A Moodle Design System badge.
+     *
+     * @param string $text The badge's text, escaped here.
+     * @param string $variant success, warning, danger, info or secondary.
+     * @param bool $pill Whether to draw it as a pill rather than a rectangle.
+     * @param bool $subtle Whether to use the quieter fill.
+     * @param string $extra Extra classes for the plugin's own styling.
+     * @return string
+     */
     public static function badge(
         string $text,
         string $variant = 'secondary',
@@ -301,5 +310,4 @@ class mds {
             . ($extra !== '' ? ' ' . $extra : '');
         return \html_writer::span($text, $classes);
     }
-
 }

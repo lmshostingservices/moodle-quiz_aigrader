@@ -46,8 +46,10 @@ final class criteria_corpus_test extends \advanced_testcase {
      * and never as a guessed set of criteria.
      */
     public function test_corpus(): void {
-        foreach (['criteria_corpus.json', 'criteria_layouts.json', 'criteria_review.json',
-            'criteria_plaintext.json'] as $file) {
+        foreach (
+            ['criteria_corpus.json', 'criteria_layouts.json', 'criteria_review.json',
+            'criteria_plaintext.json'] as $file
+        ) {
             $cases = json_decode(file_get_contents(__DIR__ . '/fixtures/' . $file), true);
             $this->assertNotEmpty($cases, $file);
 

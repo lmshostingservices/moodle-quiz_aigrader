@@ -1357,7 +1357,7 @@ try {
         $policymode = optional_param('policymode', '', PARAM_ALPHA);
         // The assessor's per-criterion scores, as JSON. Recorded verbatim on the decision:
         // this is the breakdown behind the mark and it is the thing an auditor asks to see.
-        $criteriajson = optional_param('criteria', '', PARAM_RAW_TRIMMED); // pipeline-ignore: PARAM_RAW - JSON blob.
+        $criteriajson = optional_param('criteria', '', PARAM_RAW_TRIMMED); // JSON blob; pipeline-ignore: PARAM_RAW.
 
         try {
             $usage = question_engine::load_questions_usage_by_activity($qubaid);
@@ -2010,7 +2010,7 @@ try {
         }
 
         // The criteria as JSON, checked field by field in validate().
-        $submitted = json_decode(required_param('criteria', PARAM_RAW), true); // pipeline-ignore: PARAM_RAW - JSON blob.
+        $submitted = json_decode(required_param('criteria', PARAM_RAW), true); // JSON blob; pipeline-ignore: PARAM_RAW.
         [$clean, $errors] = \quiz_aigrader\local\confirmed::validate($submitted, $qmaxmark);
         if ($errors) {
             echo json_encode([

@@ -127,8 +127,10 @@ class formatter {
         // one run-on line, so criteria an assessor can see plainly were counted as free text
         // and the response was marked holistically instead of per criterion. Only text with
         // no block markup of its own is affected, so a real HTML rubric is untouched.
-        if (strpos($html, "\n") !== false
-            && !preg_match('~<(p|br|li|ul|ol|div|tr|table|h[1-6])\b~i', $html)) {
+        if (
+            strpos($html, "\n") !== false
+            && !preg_match('~<(p|br|li|ul|ol|div|tr|table|h[1-6])\b~i', $html)
+        ) {
             $html = preg_replace('~\R~u', '<br>', $html);
         }
 

@@ -422,10 +422,13 @@ final class report_render_test extends \advanced_testcase {
         $question = $DB->get_record('question', ['qtype' => 'essay'], '*', IGNORE_MULTIPLE);
         // Guidance an assessor can read, with nothing wrong with it: no list and no marks, so
         // the marking points are worked out from it rather than read off it.
-        $DB->set_field('qtype_essay_options', 'graderinfo',
+        $DB->set_field(
+            'qtype_essay_options',
+            'graderinfo',
             '<p>A satisfactory response explains what active listening is, gives a workplace '
             . 'example of it, and says why it matters to the person being listened to.</p>',
-            ['questionid' => $question->id]);
+            ['questionid' => $question->id]
+        );
         \question_bank::notify_question_edited($question->id);
 
         $html = $this->render();
@@ -584,7 +587,7 @@ final class report_render_test extends \advanced_testcase {
         set_config('ai_paused', 1, 'quiz_aigrader');
         $this->assertTrue((bool)get_config('quiz_aigrader', 'ai_paused'));
 
-        // ajax.php exits on the paused branch before any credit is spent or row written.
+        // The ajax entry point exits on the paused branch before any credit is spent.
         $src = file_get_contents(__DIR__ . '/../ajax.php');
         $suggest = strpos($src, 'if ($action === \'suggest\') {');
         $pause = strpos($src, "get_config('quiz_aigrader', 'ai_paused')");

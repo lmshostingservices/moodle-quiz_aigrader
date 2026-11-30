@@ -1,5 +1,26 @@
 # Changelog
 
+## 5.1.4 - 2026-11-30
+
+Nothing in this release changes how anything is marked. It is 5.1.3 made to pass Moodle's own
+plugin CI, which 5.1.3 did not, so no release package was ever built for it.
+
+### Fixed
+- **The stylesheet passes Moodle's stylelint rules.** Moodle's plugin CI rejects a stylesheet
+  that carries a `data:` URL or indents with two spaces, and the Moodle Design System build
+  produced both. The twenty-eight inlined icons are now fourteen real SVG files in `pix/`,
+  referenced with the `[[pix:...]]` placeholder Moodle resolves at serve time, which is how
+  core does it and which makes them cacheable rather than repeated inside the stylesheet.
+  The build does this itself, so it cannot come back.
+- **A high-contrast rule that never applied now applies.** The forced-colors block that keeps
+  the select chevron visible in Windows High Contrast had been written as
+  `.aigrader-container @media (forced-colors: active)`, which is not valid CSS, so the whole
+  block was ignored. It is now a real media query and the chevron no longer disappears.
+- **The code passes the Moodle coding standard and the PHPDoc checker**: two missing
+  docblocks, a missing `@param`, four over-long lines and a handful of formatting points. No
+  behaviour changed with any of them.
+
+
 ## 5.1.3 - 2026-11-30
 
 ### Fixed

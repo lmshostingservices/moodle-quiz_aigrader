@@ -292,8 +292,10 @@ class criteria {
         if (!preg_match('/^\p{Lu}/u', $rec['line']) || !preg_match('/[.?!]\s*$/u', $rec['line'])) {
             return false;
         }
-        if ($rec['colon'] || $rec['total'] !== null || $rec['pick'] !== null || $rec['permark']
-            || $rec['max'] !== null || preg_match(self::MARKS_RESIDUE, $rec['line'])) {
+        if (
+            $rec['colon'] || $rec['total'] !== null || $rec['pick'] !== null || $rec['permark']
+            || $rec['max'] !== null || preg_match(self::MARKS_RESIDUE, $rec['line'])
+        ) {
             return false;
         }
         if (!preg_match(self::INSTRUCTION_LEAD, $rec['line']) && !preg_match(self::OTHER_HEADING, $rec['line'])) {
@@ -567,6 +569,7 @@ class criteria {
      * @param string $text The guidance, as plain text.
      * @param array $reasons Why the guidance is uncertain.
      * @param array $warnings Warnings.
+     * @param bool $weighted Whether the marks were shared out rather than written down.
      * @return array
      */
     private static function outcome(
@@ -844,8 +847,9 @@ class criteria {
                     }
                     $line = $rec['line'];
                     if (!$strict && preg_match(self::COVERS_LEAD, $line)) {
-                        // "A satisfactory response addresses the following:" in Information for
-                        // graders lists what the answer is marked on, not a sample of it.
+                        // A lead such as "A satisfactory response addresses the following:" in
+                        // Information for graders lists what the answer is marked on, rather
+                        // than being a sample of it.
                         $section = 'criteria';
                         $result['headed'] = true;
                         $result['guidance'] = true;

@@ -136,3 +136,9 @@ s = s.rstrip() + '\n' + pathlib.Path('/home/claude/scripts/mds-premium.css').rea
 s = s.rstrip() + '\n' + pathlib.Path('/home/claude/scripts/aigrader-507.css').read_text(encoding='utf-8')
 DST.write_text(s, encoding='utf-8')
 print(f"  rebuilt {DST} ({len(s)} bytes), braces balanced: {s.count('{') == s.count('}')}")
+
+# 4. Make it pass Moodle's own stylelint rules: the design system indents with two spaces
+#    and inlines its icons as data URLs, and plugin CI rejects both. Without this step no
+#    release ZIP is ever built, so it belongs in the build rather than in a tidy-up.
+subprocess.run([sys.executable, '-I', str(pathlib.Path(__file__).with_name('cssfix.py')),
+                str(DST.parent)], check=True)

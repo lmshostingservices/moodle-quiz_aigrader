@@ -615,7 +615,7 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
             'aigclearfilter' => optional_param('aigclearfilter', 0, PARAM_INT),
             'datefrom' => optional_param('datefrom', '', PARAM_TEXT),
             'dateto' => optional_param('dateto', '', PARAM_TEXT),
-            'sesskey' => optional_param('sesskey', '', PARAM_RAW), // pipeline-ignore: PARAM_RAW - sesskey token.
+            'sesskey' => optional_param('sesskey', '', PARAM_RAW), // Sesskey token; pipeline-ignore: PARAM_RAW.
         ];
     }
 
@@ -928,7 +928,8 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
             . ' stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24">'
             . '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10"/></svg> '
             . get_string('grade_all', 'quiz_aigrader')
-            . ' <span id="aigrader-essay-count" class="mds-badge mds-badge--pill mds-badge--secondary aigrader-count-badge">0</span>',
+            . ' <span id="aigrader-essay-count"'
+            . ' class="mds-badge mds-badge--pill mds-badge--secondary aigrader-count-badge">0</span>',
             [
                 'id' => 'aigrader-gradeall-btn',
                 'type' => 'button',
@@ -1378,7 +1379,8 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
                         . s(ucfirst($eglevel)) . ' ' . $egscore
                         . '</a>';
                 } else {
-                    echo '<span class="mds-badge mds-badge--pill mds-badge--subtle mds-badge--secondary ag-eg-badge ag-eg-badge-nodata">'
+                    echo '<span class="mds-badge mds-badge--pill mds-badge--subtle mds-badge--secondary'
+                        . ' ag-eg-badge ag-eg-badge-nodata">'
                         . get_string('essayguard_notassessed', 'quiz_aigrader') . '</span>';
                 }
                 echo '</td>';
@@ -1511,7 +1513,8 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
             // An attachment-only response has no text for the AI to read, so the button is
             // not offered at all rather than spending a credit to grade a filename.
             if (empty($r['attachmentonly'])) {
-                echo '<button class="mds-btn btn btn-primary mds-btn--size-sm aigrader-btn aigrader-btn-sm aigrader-btn-success aigrader-grade-btn'
+                echo '<button class="mds-btn btn btn-primary mds-btn--size-sm aigrader-btn aigrader-btn-sm'
+                    . ' aigrader-btn-success aigrader-grade-btn'
                     . ' ag-btn-base ag-btn-success"
                         data-qubaid="' . $r['qubaid'] . '"
                         data-slot="' . $r['slot'] . '"
@@ -1707,6 +1710,14 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
             . '</div>';
     }
 
+    /**
+     * The Marking criteria check panel above the queue.
+     *
+     * @param array $questions The quiz's essay questions, with their resolved criteria.
+     * @param \stdClass|\cm_info $cm The quiz's course module.
+     * @param \context $context The quiz's context.
+     * @return array The panel's markup and the strings its JavaScript needs.
+     */
     private function render_criteria_check(array $questions, $cm, $context) {
         global $PAGE;
 
@@ -2069,8 +2080,10 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
         echo '<div class="aigrader-critcheck-body">';
         if ($confirming) {
             echo '<p class="aigrader-critcheck-intro">' . get_string('criteriacheck_intro_confirm', 'quiz_aigrader') . '</p>';
-        } else if (has_capability('quiz/aigrader:confirmcriteria', $context)
-            && !get_user_preferences('quiz_aigrader_hide_confirm_invite', 0)) {
+        } else if (
+            has_capability('quiz/aigrader:confirmcriteria', $context)
+            && !get_user_preferences('quiz_aigrader_hide_confirm_invite', 0)
+        ) {
             // An invitation, not a task: the questions below are already marking against
             // their own guidance. Shown once per person, to whoever can actually act on it.
             echo '<div class="aigrader-critcheck-invite">'
