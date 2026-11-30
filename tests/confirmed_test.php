@@ -287,4 +287,34 @@ final class confirmed_test extends \advanced_testcase {
             confirmed::apply($resolved, $notconfirmed)['proposed']
         );
     }
+
+    /**
+     * What the gate holds back, and what it does not (5.1.3).
+     *
+     * On a site that does not require confirmation, no question is ever confirmed, so asking
+     * only "is this unconfirmed?" answers yes for every question on most sites. Doing that is
+     * how the marking card came to tell an assessor the mark was one overall mark while the
+     * per-criterion breakdown sat directly beneath it. The gate holds a question back only
+     * when the site requires confirmation and that question has none.
+     */
+    public function test_gated_needs_both_the_setting_and_an_unconfirmed_question(): void {
+        $this->resetAfterTest();
+
+        // The common case: a site that has never turned confirmation on. Nothing is gated,
+        // including a question nobody has confirmed and one edited since it was confirmed.
+        unset_config('criteria_confirmation', 'quiz_aigrader');
+        $this->assertFalse(confirmed::gated(confirmed::STATE_REQUIRED));
+        $this->assertFalse(confirmed::gated(confirmed::STATE_STALE));
+        $this->assertFalse(confirmed::gated(confirmed::STATE_CONFIRMED));
+
+        // Explicitly off is the same as never set.
+        set_config('criteria_confirmation', 0, 'quiz_aigrader');
+        $this->assertFalse(confirmed::gated(confirmed::STATE_REQUIRED));
+
+        // A site that requires it: unconfirmed and stale are held back, confirmed is not.
+        set_config('criteria_confirmation', 1, 'quiz_aigrader');
+        $this->assertTrue(confirmed::gated(confirmed::STATE_REQUIRED));
+        $this->assertTrue(confirmed::gated(confirmed::STATE_STALE));
+        $this->assertFalse(confirmed::gated(confirmed::STATE_CONFIRMED));
+    }
 }

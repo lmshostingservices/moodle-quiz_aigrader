@@ -1,5 +1,29 @@
 # Changelog
 
+## 5.1.3 - 2026-11-30
+
+### Fixed
+- **The marking card no longer says a mark is one overall mark while showing the breakdown
+  underneath it.** Every card on a site that does not require confirmed criteria carried the
+  line *"This question's criteria are not confirmed yet, so this is one overall mark. Confirm
+  them in the Marking criteria check for a per-criterion breakdown."* — directly above a
+  per-criterion breakdown with a mark against each criterion.
+
+  The cause is the one 5.1.1 fixed in the grading path but not here. Three places asked only
+  whether a question was confirmed, when the question that matters is whether the site
+  *requires* confirmation and this question has none. On a site that does not require it, no
+  question is ever confirmed, so all three answered yes for every question:
+
+  - the card's context line said the mark was holistic when it was not;
+  - the question's own criteria were withheld from the grading request as a hint, so guidance
+    that could not be read exactly was condensed with less to go on than the plugin had;
+  - anything the assessor should check before approving was withheld from the card.
+
+  All three now ask `confirmed::gated()`, which is true only when the site requires
+  confirmation and the question has none. Where a site does require it, nothing changes: an
+  unconfirmed question still gets one overall mark and the card still says so.
+
+
 ## 5.1.2 - 2026-11-30
 
 ### Changed

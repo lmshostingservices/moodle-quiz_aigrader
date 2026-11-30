@@ -602,7 +602,12 @@ try {
             // it overrode all three content states and left nocriteria_policy inert for every
             // question that had guidance but no confirmation.
             $strict = \quiz_aigrader\local\confirmed::strict();
-            if ($strict && $unconfirmed) {
+            // Held back by the gate: this question is unconfirmed AND this site requires
+            // confirmation before criteria may drive a breakdown. On a site that does not
+            // require it, an unconfirmed question is marked against its author's guidance
+            // like any other, so nothing below may treat it as held back.
+            $gated = \quiz_aigrader\local\confirmed::gated($resolved['confirmation']);
+            if ($gated) {
                 // Criteria nobody has confirmed never drive the breakdown: one overall mark.
                 $criteriamode = 'holistic';
             } else if ($resolved['confidence'] === \quiz_aigrader\local\criteria::CERTAIN) {
@@ -622,7 +627,7 @@ try {
             // no longer reports itself as such: before 5.0.7 it returned NO_CRITERIA for a
             // question whose marking guide was complete and well written, which told the
             // assessor the opposite of the truth and sent them looking for a missing guide.
-            if ($strict && $unconfirmed && $criteriapolicy === \quiz_aigrader\local\criteria::POLICY_MANUAL) {
+            if ($gated && $criteriapolicy === \quiz_aigrader\local\criteria::POLICY_MANUAL) {
                 echo json_encode([
                     'ok' => false,
                     'message' => get_string(
@@ -697,9 +702,12 @@ try {
                 // plugin's own reading is in criteriaCandidates, as a hint only), 'infer'
                 // (derive criteria from the question first) or 'holistic' (one overall mark).
                 'criteriaSource' => $resolved['source'],
-                // Nothing nobody confirmed is sent as criteria: an unconfirmed question is
-                // marked overall against its guidance, not against the plugin's proposal.
-                'criteriaCandidates' => $unconfirmed ? [] : array_map(function ($c) {
+                // Nothing the gate is holding back is sent as criteria: where a site requires
+                // confirmation, an unconfirmed question is marked overall against its guidance
+                // rather than against the plugin's proposal. Where a site does not require it,
+                // the proposal goes with the request as the hint it is, which is what the rest
+                // of the plugin already does for that question.
+                'criteriaCandidates' => $gated ? [] : array_map(function ($c) {
                     return ['label' => $c['label'], 'detail' => $c['detail'], 'max' => $c['max']];
                 }, $resolved['candidates']),
                 'rubricTotal' => $resolved['total'],
@@ -1186,7 +1194,10 @@ try {
                     'name' => $confirmer ? fullname($confirmer) : get_string('unknownuser'),
                     'date' => userdate($resolved['timeconfirmed'], get_string('strftimedatefullshort', 'langconfig')),
                 ]);
-            } else if ($unconfirmed) {
+            } else if ($gated) {
+                // Only where the gate is actually holding the question back. Said on a site
+                // that does not require confirmation, this told the assessor the mark was one
+                // overall mark while the per-criterion breakdown sat directly beneath it.
                 $criteriacontext = get_string(
                     $resolved['confirmation'] === \quiz_aigrader\local\confirmed::STATE_STALE
                         ? 'criteria_stale_holistic' : 'criteria_unconfirmed_holistic',
@@ -1239,9 +1250,10 @@ try {
                 'criteriasource' => $criteriasource,
                 'criteriamode' => $criteriamode,
                 'criteriarubrictotal' => $resolved['total'],
-                // Unconfirmed, the card says so in its context line; how the guidance was read is
-                // for the Marking criteria check, not the card.
-                'criteriawarnings' => $unconfirmed ? [] : \quiz_aigrader\local\criteria::warning_messages($criteriawarnings),
+                // Held back by the gate, the card says so in its context line; how the guidance
+                // was read is then for the Marking criteria check, not the card. Otherwise the
+                // card says what the assessor should check before approving.
+                'criteriawarnings' => $gated ? [] : \quiz_aigrader\local\criteria::warning_messages($criteriawarnings),
                 'criteriacontext' => $criteriacontext,
                 // Whether this question's criteria are confirmed, so the card can say so.
                 'criteriaconfirmation' => $resolved['confirmation'],

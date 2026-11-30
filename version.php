@@ -27,9 +27,9 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'quiz_aigrader';
-$plugin->version = 2026113001;
+$plugin->version = 2026113002;
 $plugin->requires = 2024042200;
 $plugin->supported = [404, 503];
 $plugin->maturity = MATURITY_STABLE;
-$plugin->release = '5.1.2';
-$plugin->release_prev = '5.1.1';
+$plugin->release = '5.1.3';
+$plugin->release_prev = '5.1.2';

@@ -87,6 +87,27 @@ class confirmed {
     }
 
     /**
+     * Is this question held back by the confirmation gate?
+     *
+     * Two things have to be true at once: nobody has confirmed this question's criteria, and
+     * this site requires confirmation before criteria may drive a breakdown. Only then is the
+     * question marked as one overall mark and only then should anything say so.
+     *
+     * The distinction matters because most sites do not require confirmation, and on those
+     * sites no question is ever confirmed. Asking only whether a question is unconfirmed
+     * therefore answers yes for every question on most sites, which is how the marking card
+     * came to tell an assessor the mark was one overall mark while the per-criterion
+     * breakdown sat directly beneath it.
+     *
+     * @param string $state The question's confirmation state, from {@see self::state()}.
+     * @return bool
+     */
+    public static function gated(string $state): bool {
+        return self::strict()
+            && in_array($state, [self::STATE_REQUIRED, self::STATE_STALE], true);
+    }
+
+    /**
      * A hash of everything the confirmation depends on.
      *
      * @param string $graderinfo Information for graders, as stored.
