@@ -598,23 +598,27 @@ define([], function() {
             .filter(r => r.dataset.exact === '1' && r.dataset.state !== 'confirmed');
         button.disabled = true;
         const failures = [];
+        // Everything that happens once the queue is empty, whether that is straight away or
+        // after the last question has been confirmed.
+        const finish = () => {
+            updateSummary();
+            failures.forEach(([failed, text]) => {
+                const cell = failed.querySelector('.aigrader-critcheck-notescell');
+                const note = el('p', 'aigrader-critcheck-failed', str('critedit_notconfirmed', text));
+                note.setAttribute('role', 'alert');
+                cell.insertBefore(note, cell.querySelector('.aigrader-critcheck-actions'));
+            });
+            if (failures.length) {
+                openEditor(failures[0][0]);
+            }
+
+            return true;
+        };
+
         const next = () => {
             const row = rows.shift();
             if (!row) {
-                updateSummary();
-                failures.forEach(([failed, text]) => {
-                    const cell = failed.querySelector('.aigrader-critcheck-notescell');
-                    const note = el('p', 'aigrader-critcheck-failed', str('critedit_notconfirmed', text));
-                    note.setAttribute('role', 'alert');
-                    cell.insertBefore(note, cell.querySelector('.aigrader-critcheck-actions'));
-                });
-                if (failures.length) {
-                    openEditor(failures[0][0]);
-                }
-                // Nothing left to confirm, so settle straight away. The rest of this module
-                // already runs on the same platform promise that post() returns.
-                // eslint-disable-next-line promise/no-native -- consistent with post().
-                return Promise.resolve();
+                return finish();
             }
             const proposal = proposalOf(row);
             return post({
@@ -639,9 +643,14 @@ define([], function() {
                 return next();
             });
         };
-        next().catch(() => {
-            button.disabled = false;
-        });
+        // With nothing to confirm, next() has already finished and handed back a plain value
+        // rather than something to wait on, so there is nothing to catch.
+        const walking = next();
+        if (walking && typeof walking.catch === 'function') {
+            walking.catch(() => {
+                button.disabled = false;
+            });
+        }
     }
 
     return {
