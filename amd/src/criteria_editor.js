@@ -151,6 +151,14 @@ define([], function() {
         return wrap;
     }
 
+    /**
+     * One element, with its class and its text already set.
+     *
+     * @param {String} tag
+     * @param {String} [className]
+     * @param {String} [text]
+     * @return {HTMLElement}
+     */
     function el(tag, className, text) {
         const node = document.createElement(tag);
         if (className) {

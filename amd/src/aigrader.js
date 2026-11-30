@@ -31,6 +31,22 @@ define(['jquery', 'core/str', 'core/notification', 'core/log'], function($, Str,
     let config = {};
     let strings = {};
 
+    // Class lists for the buttons and badges built in the template literals below.
+    //
+    // They live here, rather than inline, because Moodle's line-length limit would
+    // otherwise force a class attribute to be wrapped across two lines, and a wrapped
+    // attribute puts the newline and its indentation into the rendered HTML. The
+    // browser forgives that in a class list, but it is still several hundred stray
+    // characters on every graded row, so the limit is met by naming the lists instead.
+    const BADGE_PILL = 'mds-badge mds-badge--pill';
+    const BADGE_PILL_SUBTLE = BADGE_PILL + ' mds-badge--subtle mds-badge--secondary';
+    const BTN_SM_OUTLINE = 'mds-btn btn btn-outline-secondary mds-btn--size-sm aigrader-btn'
+        + ' aigrader-btn-sm aigrader-btn-outline';
+    const BTN_SM_PRIMARY = 'mds-btn btn btn-primary mds-btn--size-sm aigrader-btn'
+        + ' aigrader-btn-sm aigrader-btn-primary';
+    const BTN_MD_PRIMARY = 'mds-btn btn btn-primary mds-btn--size-md aigrader-btn'
+        + ' aigrader-btn-primary';
+
     /**
      * Write a diagnostic line, if the site is in developer debug mode.
      *
@@ -1411,7 +1427,8 @@ define(['jquery', 'core/str', 'core/notification', 'core/log'], function($, Str,
                                 <polyline points="9 18 15 12 9 6"/>
                             </svg>
                             <span>${escapeHtml(strings.previousattempt)}</span>
-                            <span class="mds-badge mds-badge--pill ${prevGradeBadgeClass} aigrader-previous-grade">${prevGradeDisplay}</span>
+                            <span class="${BADGE_PILL} ${prevGradeBadgeClass} aigrader-previous-grade">${
+                                prevGradeDisplay}</span>
                         </button>
                         <div class="aigrader-previous-content" style="display: none;">
                             <div class="aigrader-previous-feedback">${renderPreviousSummary(prevFeedback)}</div>
@@ -1443,7 +1460,7 @@ define(['jquery', 'core/str', 'core/notification', 'core/log'], function($, Str,
                             <span class="aigrader-feedback-label">${escapeHtml(strings.feedback_to_learner)}</span>
                             <span class="aigrader-feedback-barline-right">
                                 ${resp.languagelabel
-                                    ? `<span class="mds-badge mds-badge--pill mds-badge--subtle mds-badge--secondary aigrader-lang-pill">`
+                                    ? `<span class="${BADGE_PILL_SUBTLE} aigrader-lang-pill">`
                                         + `${escapeHtml(resp.languagelabel)}</span>`
                                     : ''}
                                 <span class="mds-badge mds-badge--pill mds-badge--success aigrader-saved-pill"
@@ -1462,7 +1479,7 @@ define(['jquery', 'core/str', 'core/notification', 'core/log'], function($, Str,
                                     </span>
                                 </span>
                                 <button type="button" data-id="${id}"
-                                        class="mds-btn btn btn-outline-secondary mds-btn--size-sm aigrader-btn aigrader-btn-sm aigrader-btn-outline aigrader-toggle-edit-btn">
+                                        class="${BTN_SM_OUTLINE} aigrader-toggle-edit-btn">
                                     <svg class="ag-icon-xs" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"
                                          fill="none" stroke="currentColor" stroke-width="2">
                                         <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
@@ -1472,7 +1489,7 @@ define(['jquery', 'core/str', 'core/notification', 'core/log'], function($, Str,
                                 </button>
                                 <span class="aigrader-edit-actions" id="edit-actions-${id}" hidden>
                                     <button type="button" data-id="${id}"
-                                            class="mds-btn btn btn-primary mds-btn--size-sm aigrader-btn aigrader-btn-sm aigrader-btn-primary aigrader-save-edit-btn">
+                                            class="${BTN_SM_PRIMARY} aigrader-save-edit-btn">
                                         <svg class="ag-icon-xs" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"
                                              fill="none" stroke="currentColor" stroke-width="2">
                                             <polyline points="20 6 9 17 4 12"/>
@@ -1480,7 +1497,7 @@ define(['jquery', 'core/str', 'core/notification', 'core/log'], function($, Str,
                                         ${escapeHtml(strings.save_changes)}
                                     </button>
                                     <button type="button" data-id="${id}"
-                                            class="mds-btn btn btn-outline-secondary mds-btn--size-sm aigrader-btn aigrader-btn-sm aigrader-btn-outline aigrader-cancel-edit-btn">
+                                            class="${BTN_SM_OUTLINE} aigrader-cancel-edit-btn">
                                         ${escapeHtml(strings.cancel)}
                                     </button>
                                 </span>
@@ -1491,8 +1508,7 @@ define(['jquery', 'core/str', 'core/notification', 'core/log'], function($, Str,
                             <span class="aigrader-review-hint" id="review-hint-${id}"
                                   hidden>${escapeHtml(strings.read_answer_first)}</span>
                             <button type="button"
-                                    class="mds-btn btn btn-primary mds-btn--size-md aigrader-btn aigrader-btn-primary aigrader-approve-btn
-                                           ag-btn-base ag-btn-primary"
+                                    class="${BTN_MD_PRIMARY} aigrader-approve-btn ag-btn-base ag-btn-primary"
                                     data-qubaid="${qubaid}" data-slot="${slot}" data-id="${id}">
                                 <svg class="ag-icon-sm ag-icon-fixed" xmlns="http://www.w3.org/2000/svg"
                                      width="16" height="16" fill="none" stroke="currentColor"
