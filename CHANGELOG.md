@@ -10,15 +10,29 @@ The rest of what Moodle's plugin CI asks for. Nothing here changes how anything 
   are gone. The checker flags both, and it was the only thing still failing Code Checker.
   Nothing a site sees changes: a string's key, its text and the place it is used are all
   untouched.
-- **Six over-long lines and a missing JSDoc comment in the AMD modules.** The CI runs
-  Moodle's own ESLint over `amd/src`, and those six lines and one undocumented function were
-  the errors in it.
-- **No stray whitespace in the markup of a graded row.** All six over-long lines were long
+- **The AMD modules pass Moodle's ESLint with nothing left over.** The CI runs it with
+  `--max-lint-warnings 0`, so a warning fails the build exactly as an error does. There were
+  eighty-eight, almost all of them introduced by 5.1.1's rewrite, and they are why no release
+  package has been built since. There are now none.
+- **The language strings are loaded from one list instead of two.** Eighty-five keys were
+  requested in one order and unpacked positionally in a second, hand-maintained list of the
+  same eighty-five names - the comment above it warned that the two "must stay in step". They
+  were in step, so nothing was being shown under the wrong name, but one edit in the wrong
+  place would have done it silently. Both are now built from a single list.
+- **No stray whitespace in the markup of a graded row.** Six of the warnings were over-long
   `class="..."` attributes, and the obvious way to shorten a line - wrapping it - puts the
   line break and its indentation inside the attribute, and so into the page. The class lists
-  are now named once at the top of the module and referenced, which meets the line limit
-  without touching the markup. One such wrapped attribute had been there since before this
-  release; it is gone too, so the rendered HTML is very slightly smaller than 5.1.4's.
+  are now named once at the top of the module and referenced. One such wrapped attribute had
+  been there since before this release; it is gone too, so the rendered HTML is very slightly
+  smaller than 5.1.4's.
+
+### Known, and deliberately left
+Three warnings are suppressed in place rather than fixed, each with its reason in the source:
+the two functions over Moodle's complexity limit - the feedback formatter and the grading
+response handler - and the browser `confirm()` that guards deleting a reference document.
+Splitting those functions changes what a learner reads and what happens on the marking path,
+and replacing that `confirm()` changes a destructive flow. None of that belongs in a release
+whose whole purpose is to change nothing. They are the next release's work.
 
 ### A note for whoever ships the next one
 Run the checks where the plugin will actually live. Several of the Moodle coding standard's
@@ -28,6 +42,11 @@ own reports a clean file and the CI then fails on the same code. Run
 against the source directory. The same is true of the AMD build: it resolves a module's name
 from its path inside the Moodle tree, so building it anywhere else either fails or bakes in
 the wrong name.
+
+Run them with the flags the workflow uses, too. It runs `phpcs --max-warnings 0`,
+`phpdoc --max-warnings 0`, `grunt --max-lint-warnings 0` and `phpunit --fail-on-warning`. A
+local run that reports "0 errors" and some warnings is a red build, which is how four
+releases in a row were tagged, announced, and quietly produced no package at all.
 
 
 ## 5.1.4 - 2026-11-30
