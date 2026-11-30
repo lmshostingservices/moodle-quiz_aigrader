@@ -1,5 +1,189 @@
 # Changelog
 
+## 5.1.1 - 2026-11-30
+
+### Fixed
+- **Upgrading to 5.0.4 stopped every existing question marking against its own marking
+  guide.** `db/upgrade.php` wrote no value for `criteria_confirmation`, and the code read an
+  unset value as on, so a site that upgraded had every question in every live quiz fall to a
+  single overall mark with no breakdown until an editing teacher opened each one and
+  confirmed it. Nothing warned about this and nobody asked for it.
+
+  From this version an unconfirmed question marks against the guidance its author wrote,
+  exactly as it did before 5.0.4. Confirming a question improves it rather than being the
+  price of it. Requiring confirmation is now a setting a site turns on
+  (**Require confirmed criteria before marking per criterion**, off by default).
+
+  Approval was already mandatory before any mark reached a learner, so nothing here
+  weakens the human check: `manual_grade()` and the gradebook write both sit behind
+  **Approve**, as they always have.
+
+- **A question edited after its criteria were confirmed no longer stops marking.** It falls
+  back to re-reading its guidance instead of halting.
+
+- **`When a question has no marking guide` works again.** The grading path tested the
+  confirmation state before the question's own content, so that setting was inert for every
+  question that had guidance but no confirmation. The guards now read content state first.
+
+- **An unconfirmed question no longer reports itself as having no criteria.** On a site set
+  to *Mark by hand* it returned `NO_CRITERIA` for a question whose marking guide was
+  complete, which told the assessor the opposite of the truth. It now returns
+  `CRITERIA_UNCONFIRMED` with its own message.
+
+- **The Marking criteria check is the plain check it was unless a site requires
+  confirmation.** It no longer presents unconfirmed questions as outstanding work.
+
+### Added
+- **Sharing a question's mark between criteria keeps the proportions the guide wrote.**
+  Where the exact shares land on whole marks, halves or quarters they are used as they are,
+  so four equal criteria on a 10-mark question stay at 2.5 each and 20/30/50 per cent come
+  out as 2, 3 and 5. Otherwise the shares go to two decimals with the remainder on the last
+  criterion. They are deliberately not rounded into whole marks such as 4, 3, 3: that would
+  quietly make one criterion worth more than its equals, which is a change to the marking
+  scheme that nobody made.
+- **The marking card says where each question's criteria came from**, so an assessor who
+  cannot confirm anything still knows how far to trust the breakdown they are approving:
+  confirmed by a named person and when, read from the question's marking guide as written,
+  read but not exactly, or no marking guide at all.
+- **Whoever can confirm criteria is invited to, once.** Where confirmation is not required,
+  the Marking criteria check offers it as an improvement and says plainly that nothing
+  changes until they act. Dismissed once, it stays dismissed for that person. A non-editing
+  teacher, who cannot confirm, is never shown it.
+- **A silent setting with a consequence now says so.** Where learners are not being told
+  their work has been marked, the queue says it once, dismissibly. An administrator gets a
+  link to the setting; everyone else is pointed at their administrator, because sending mail
+  to every learner on the site is not a lever to hand an assessor mid-marking.
+
+### Added
+- **Responsible AI: pause AI marking across the site.** A new setting stops any new AI
+  suggestion being requested, without uninstalling anything. Assessors carry on marking by
+  hand, no credit is spent, and work already approved is untouched. This supports the
+  deployer's duty to be able to suspend use of a high-risk AI system (EU AI Act Art 26(5)).
+  Off unless an administrator turns it on, so upgrading changes nothing.
+- **The Moodle Design System, properly.** Not tokens bolted onto the plugin's own
+  controls: the real components. `@moodlehq/design-system` 5.6.0's token file and the CSS
+  for Alert, Button, Badge, Input, Select, Textarea, Link, Close button, Tooltip, Avatar
+  and Progress bar are generated into `styles.css` by `scripts/build-mds.py`, rescoped from
+  `:root` to the plugin's own containers and prefixed so none of it can reach Moodle's
+  chrome. The plugin's hand-rolled buttons, badges and fields are gone; their markup now
+  carries the real component classes, built by `classes/local/mds.php` so each field gets
+  the whole anatomy the component CSS expects rather than the field class alone. The LMS
+  Labs premium finish sits on top, opted into with `mds-premium` on the plugin root.
+
+  Every button, badge, select, textarea and input on the grading screen is now an MDS
+  component. Noto Sans, Moodle blue, the MDS spacing and radius scales, zero forced
+  overrides, and no accessibility violations under axe-core at WCAG 2.2 AA.
+
+- **The Moodle Design System, applied.** The plugin's colours, type and spacing now come
+  from MDS tokens declared under its own containers: Moodle blue rather than a near-miss
+  blue, Noto Sans, the MDS spacing and radius scales, and the MDS feedback colours. The
+  plugin's own token names are kept and mapped onto them, so the palette is decided in one
+  place and a site or theme that sets the MDS tokens restyles the plugin without another
+  rule changing. Every text and background pair in the interface meets WCAG 2.2 AA at
+  4.5:1 or better.
+- **About the AI that helps mark this quiz**: a collapsed panel on the grading screen
+  saying what the AI reads, that it can be wrong and why, that the assessor decides and is
+  recorded as deciding, and what to do about a suggestion that looks wrong (EU AI Act Art 4,
+  AI literacy). Everyone who can open the grading screen sees it.
+- **Pin the grading rules to one version.** The rules the AI marks by are applied by the
+  grading service, so until now a site took whatever was current and a cohort could be
+  marked one way at the start and another at the end. A site can now name the version it
+  wants, and if the service answers with a different one the card says so and the decision
+  record keeps the version that actually did the marking (EU AI Act Arts 15, 26).
+
+  Empty by default, and an empty pin is not sent at all, so a site that pins nothing makes
+  exactly the request it made before. **The grading service must support the field for a pin
+  to take effect**; until it does, setting it changes nothing except that a mismatch would
+  be reported.
+- **`docs/eu-ai-act.md`**: classification, the dates that apply, the split between what the
+  provider owes and what the organisation running the plugin owes, a matrix of which feature
+  supports which article, draft instructions for use, and an honest list of what the provider
+  has not built yet.
+
+### Changed
+- **The settings page is written in plain sentences.** Labels say what the setting does,
+  descriptions say what happens and then what to do, and the plugin's own vocabulary
+  ("per-criterion breakdown", "holistic", "AI-derived") is gone. `When a question has no
+  marking criteria` is now `When a question has no marking guide at all`, which is the one
+  word that separates the two states that were being confused: a question nobody wrote a
+  guide for, and a question whose guide nobody confirmed.
+
+### Fixed
+- **Text disappearing on a dark Moodle theme.** The container set dark ink without a surface
+  to put it on, so anything sitting directly on it - the title, the subtitle, notices, the
+  footer - was dark text over the theme's dark background. The panels inside carry their own
+  surfaces, which is why it showed up as text going missing rather than a broken page. The
+  container now paints its own canvas. The stylesheet stays light-only by design.
+
+### Fixed (found by testing on a live, seeded Moodle 5.3)
+- **A site that has not been set up yet no longer reads as a failure.** It said "Error:
+  AI Essay Grader is not configured" in an alert titled *Error*, with nowhere to go. It is
+  now a setup notice titled for what it is, with a link to the settings for whoever can
+  change them, and it stays on screen instead of fading after four seconds.
+- **An alert that asks you to do something now carries the way to do it**, and an alert
+  about a state you must act on no longer times out. Transient messages hold for six
+  seconds rather than four, which is short for anything worth reading.
+
+### Fixed (found by a designed test matrix across Moodle 4.5, 5.2 and 5.3)
+- **A marking guide typed as plain lines is read as written again.** A numbered list pasted
+  into the *Information for graders* field without using the editor is stored as HTML whose
+  only structure is its newlines, and HTML treats those as ordinary spaces. The three
+  criteria were therefore read as one run-on line, so a guide an assessor can see plainly in
+  front of them was counted as free text and the response was marked holistically instead of
+  per criterion. This was the behaviour in every release up to 5.0.6; a guide in that shape
+  now reads exactly, with its marks. A real HTML rubric still decides its own structure, so
+  nothing that already read correctly changes. 345 corpus cases covered marked-up rubrics
+  and not one covered this shape; a new family of 28 cases now does.
+- **The response queue no longer makes the page scroll sideways on a phone.** The queue is a
+  wide table and its wrapper scrolled on the grader statistics page but not on the grading
+  report, so at 320px the whole page moved and the learner's name could not be kept in view.
+  The wrapper now scrolls, is reachable from the keyboard and says what it is (WCAG 2.2
+  1.4.10, 2.1.1).
+- **The Marking criteria check summary is a sentence again, not a badge.** As a badge it
+  could not wrap, so one line of prose made the panel 321px wide at phone width. MDS badges
+  hold a short status; this is prose and is styled as prose.
+- **Every remaining control on every surface is a real MDS component.** The criteria
+  editor's fields, the per-criterion mark boxes, the grade dropdown, the review-reason box,
+  the date filters, the documents and previous-attempt disclosures, the expand control, the
+  document delete button, the row status, the language, saved, attempt and Essay Guard
+  markers and the average-time figure. Nine rules that nothing could reach any more were
+  removed from the stylesheet.
+- **Section headings no longer skip a level**, which left a gap in the outline a screen
+  reader reads as a missing heading.
+- **An icon-only document delete button now has a name of its own**, so it is announced as
+  what it does rather than as "button".
+
+### Testing
+- Six suites, run on live, identically seeded Moodle 4.5.16, 5.2.5 and 5.3.1 installs:
+  static conformance over the source (15 checks), a live DOM sweep of every surface and
+  interactive state per role with the confirmation gate off and on (31 states per version),
+  a role-by-action security matrix (99 cells per version), the upgrade path from 5.0.6 with
+  the client's own settings, and a theme, colour-scheme, viewport and 320px-reflow matrix
+  (16 renderings per version). 157 PHPUnit tests, 2,246 assertions, on all three versions.
+  Everything above under "found by a designed test matrix" was found by those suites rather
+  than by eye.
+
+### Upgrade notes
+- The stored `criteria_confirmation` value is cleared for every site upgrading from below
+  this version, restoring what each site had before 5.0.4. Saving the settings page in the
+  5.0.4-5.0.6 window wrote a `1` whether or not the admin intended it, so the stored value
+  could not be trusted to mean a choice. A site that wants the gate turns it back on in one
+  click. Sites installing fresh are unaffected.
+- No database schema changes. AMD rebuilt. `version.php` -> `2026113000`.
+- Follows 5.1.0, and carries everything in it: grading on the site's own AI key is untouched,
+  and a pinned prompt version now travels with that route too, so a site grading on its own
+  key is held to the same rules as one grading on credits.
+
+### Verified on
+Moodle 4.5.16, 5.2.5 and 5.3.1 (PostgreSQL 16 and 17). Six suites: static conformance over
+the source, a live DOM sweep of every surface and state per role with the confirmation gate
+off and on, a role-by-action security matrix, the upgrade path with a client's own settings,
+and a theme, colour-scheme, viewport and 320px-reflow matrix. 157 PHPUnit tests, 2,246
+assertions, on all three versions. The 5.1.0 -> 5.1.1 and 5.0.6 -> 5.1.1 upgrades were run
+with confirmation stored on, comparing every mark, gradebook entry, confirmation and setting
+before and after: per-criterion marking is restored with no administrator action and nothing
+else moves.
+
 ## 5.1.0 - 2026-11-26
 
 ### Added
@@ -8,6 +192,7 @@
 
 ### Known limitation
 - Reference documents uploaded to LMS Labs are only used when grading on credits.
+
 
 ## 5.0.6 - 2026-11-17
 

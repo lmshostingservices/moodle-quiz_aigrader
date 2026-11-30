@@ -1,0 +1,139 @@
+
+/* ---------------------------------------------------------------
+   Added in 5.0.7.
+
+   Alerts use the Moodle Design System Alert component above; what follows is
+   only the plugin's own patterns, built from MDS tokens. No forced overrides,
+   for the reason given at the top of this file.
+   --------------------------------------------------------------- */
+
+/* Text that sits directly on the container, given an explicit colour so it can
+   never inherit a surrounding dark theme's light text. */
+.aigrader-container .aigrader-title { color: var(--ag-ink); }
+.aigrader-container .aigrader-subtitle { color: var(--ag-ink-2); }
+.aigrader-container .aigrader-powered { color: var(--ag-ink-3); }
+
+/* The invitation to confirm criteria: an offer, so it is quieter than an Alert. */
+.aigrader-container .aigrader-critcheck-invite {
+    display: flex;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: var(--mds-spacing-sm);
+    padding: var(--mds-spacing-sm) var(--mds-spacing-md);
+    margin: 0 0 var(--mds-spacing-sm);
+    border: var(--mds-stroke-weight-sm) solid var(--ag-line);
+    border-radius: var(--mds-border-radius-md);
+    background: var(--ag-surface-2);
+}
+
+.aigrader-container .aigrader-critcheck-invite-text {
+    flex: 1 1 320px;
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--ag-ink-2);
+}
+
+.aigrader-container .aigrader-critcheck-invite-dismiss {
+    font-size: 13px;
+    white-space: nowrap;
+}
+
+/* Provenance: metadata beside the card title, so it reads as a note on the mark
+   rather than a status the assessor has to act on. ink-2 rather than ink-3,
+   because ink-3 on white is under the 4.5:1 WCAG 2.2 AA floor for body text and
+   this is read before approving a mark. */
+.aigrader-container .aigrader-provenance {
+    display: inline-block;
+    margin-left: var(--mds-spacing-xs);
+    font-size: 13px;
+    line-height: 1.4;
+    color: var(--ag-ink-2);
+}
+
+.aigrader-container .aigrader-provenance-confirmed { color: var(--ag-green-ink); }
+
+.aigrader-container .aigrader-provenance-read_uncertain,
+.aigrader-container .aigrader-provenance-noguide { color: var(--ag-amber-ink); }
+
+/* AI literacy panel (EU AI Act Art 4). Collapsed: present, never in the way. */
+.aigrader-container .aigrader-literacy {
+    margin: 0 0 var(--mds-spacing-md);
+    border: var(--mds-stroke-weight-sm) solid var(--ag-line);
+    border-radius: var(--mds-border-radius-md);
+    background: var(--ag-surface-2);
+}
+
+.aigrader-container .aigrader-literacy-summary {
+    padding: var(--mds-spacing-sm) var(--mds-spacing-md);
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: var(--mds-font-weight-semibold);
+    color: var(--ag-ink);
+}
+
+.aigrader-container .aigrader-literacy-summary:focus-visible {
+    outline: var(--mds-stroke-weight-md) solid var(--mds-focus-default);
+    outline-offset: 2px;
+}
+
+.aigrader-container .aigrader-literacy-body {
+    padding: 0 var(--mds-spacing-md) var(--mds-spacing-sm);
+}
+
+.aigrader-container .aigrader-literacy-body p {
+    margin: 0 0 var(--mds-spacing-xs);
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--ag-ink-2);
+}
+
+/* ---------------------------------------------------------------
+   Geometry for the MDS fields.
+
+   The Moodle Design System owns how these controls look: colour, border, radius,
+   padding, focus and disabled states all come from the component CSS above. What
+   it does not know is how wide they are in this layout, so only size lives here.
+   --------------------------------------------------------------- */
+.aigrader-container .aigrader-instructions-textarea {
+    width: 100%;
+    min-height: 74px;
+    resize: vertical;
+}
+
+.aigrader-container .aigrader-feedback-edit {
+    width: 100%;
+    min-height: 118px;
+    resize: vertical;
+}
+
+.aigrader-container .aigrader-search-input {
+    width: 100%;
+}
+
+/* The search field: the MDS Input owns how it looks, so only the icon's position and
+   the room it needs are set here. The icon sits inside the MDS field wrapper, so the
+   field's own left padding has to make space for it. */
+.aigrader-container .aigrader-search-wrapper,
+.aigrader-container .aigrader-search {
+    position: relative;
+    flex: 1 1 260px;
+    min-width: 0;
+}
+
+.aigrader-container .aigrader-search-icon {
+    position: absolute;
+    top: 50%;
+    left: var(--mds-spacing-sm);
+    z-index: 1;
+    width: 15px;
+    height: 15px;
+    color: var(--mds-text-muted);
+    pointer-events: none;
+    transform: translateY(-50%);
+}
+
+.aigrader-container .aigrader-search-input {
+    width: 100%;
+    padding-left: var(--mds-spacing-xl);
+}

@@ -80,7 +80,17 @@ define(['jquery', 'core/str', 'core/notification', 'core/log'], function($, Str,
      * @param {String} message The body, which may have come from the grading service.
      * @return {void}
      */
-    function showAlert(type, title, message) {
+    /**
+     * An MDS-shaped alert.
+     *
+     * @param {String} type    info, success, warning or error
+     * @param {String} title   what happened, never repeating the type in words
+     * @param {String} message the detail, escaped
+     * @param {Object} [opts]  {action: {url, label}} to make it actionable,
+     *                         {persist: true} to keep it until the page changes
+     */
+    function showAlert(type, title, message, opts) {
+        opts = opts || {};
         $('.aigrader-alert').remove();
 
         const typeClass = 'aigrader-alert-' + type;
@@ -108,16 +118,23 @@ define(['jquery', 'core/str', 'core/notification', 'core/log'], function($, Str,
                 <div class="aigrader-alert-content">
                     <p class="aigrader-alert-title">${escapeHtml(title)}</p>
                     <p class="aigrader-alert-message">${escapeHtml(message)}</p>
+                    ${opts.action ? `<p class="aigrader-alert-action">` +
+                        `<a href="${escapeHtml(opts.action.url)}">` +
+                        `${escapeHtml(opts.action.label)}</a></p>` : ''}
                 </div>
             </div>`;
 
         $('.aigrader-header').after(html);
 
-        setTimeout(() => {
-            $('.aigrader-alert').fadeOut(300, function() {
-                $(this).remove();
-            });
-        }, 4000);
+        // A state the person has to act on stays until they do. Only transient messages
+        // time out, and 4 seconds is already short for anything worth reading.
+        if (!opts.persist) {
+            setTimeout(() => {
+                $('.aigrader-alert').fadeOut(300, function() {
+                    $(this).remove();
+                });
+            }, 6000);
+        }
     }
 
     /**
@@ -169,9 +186,24 @@ define(['jquery', 'core/str', 'core/notification', 'core/log'], function($, Str,
             if (resp.ok) {
                 updateCredits(resp.credits, resp.isUnlimited);
                 $('#aigrader-credits-badge').show();
+            } else if (resp.error_code === 'NOT_CONFIGURED') {
+                // A site that has not been set up yet is not a failure, so it is not
+                // titled as one. MDS: an alert does not repeat its type in words.
+                $('#aigrader-credits-badge').hide();
+                showAlert(
+                    'warning',
+                    strings.setup_needed,
+                    resp.message || strings.error_fetching_credits,
+                    {
+                        persist: true,
+                        action: resp.setupurl
+                            ? {url: resp.setupurl, label: strings.setup_open} : null
+                    }
+                );
             } else {
                 $('#aigrader-credits-badge').hide();
-                showAlert('warning', strings.error, resp.message || strings.error_fetching_credits);
+                showAlert('warning', strings.error_fetching_credits_title, resp.message
+                    || strings.error_fetching_credits);
             }
         })
         .fail(() => {
@@ -747,10 +779,15 @@ define(['jquery', 'core/str', 'core/notification', 'core/log'], function($, Str,
                 <div class="aigrader-crit-head">
                     <label class="aigrader-crit-label" for="crit-${id}-${i}">${escapeHtml(c.label)}</label>
                     <span class="aigrader-crit-score">
-                        <input type="number" class="aigrader-crit-input" id="crit-${id}-${i}"
-                            data-card="${id}" data-index="${i}"
-                            value="${formatMark(awarded)}" min="0" max="${formatMark(max)}"
-                            step="${step}" inputmode="decimal">
+                        <span class="mds-input aigrader-crit-inputwrap">
+                            <span class="mds-input-field-wrapper">
+                                <input type="number" class="mds-input-field aigrader-crit-input"
+                                    id="crit-${id}-${i}"
+                                    data-card="${id}" data-index="${i}"
+                                    value="${formatMark(awarded)}" min="0" max="${formatMark(max)}"
+                                    step="${step}" inputmode="decimal">
+                            </span>
+                        </span>
                         <span class="aigrader-crit-max">/ ${formatMark(max)}</span>
                     </span>
                 </div>
@@ -1267,7 +1304,17 @@ define(['jquery', 'core/str', 'core/notification', 'core/log'], function($, Str,
                 $btn.prop('disabled', false).text(strings.ai_grade);
                 // A question with no criteria on a site that marks only against written
                 // criteria: the row says so, so it is not mistaken for one still waiting.
-                setRowStatus(id, resp.error_code === 'NO_CRITERIA' ? 'manual' : 'pending');
+                // Both mean the assessor marks this one themselves, but they are different
+                // situations: NO_CRITERIA is a question with no marking guidance written
+                // anywhere, CRITERIA_UNCONFIRMED is a question whose guidance is fine but
+                // which nobody has confirmed on a site that requires it.
+                setRowStatus(
+                    id,
+                    (resp.error_code === 'NO_CRITERIA'
+                        || resp.error_code === 'CRITERIA_UNCONFIRMED'
+                        || resp.error_code === 'AI_PAUSED')
+                        ? 'manual' : 'pending'
+                );
                 if (callback) {
                     // Grading the whole queue: stay quiet and move to the next response,
                     // rather than stacking one alert per failure on top of the assessor.
@@ -1338,9 +1385,9 @@ define(['jquery', 'core/str', 'core/notification', 'core/log'], function($, Str,
             const attemptNum = resp.attemptnum || 1;
             const maxAttempts = resp.maxattempts || 0;
             const attemptBadge = maxAttempts > 0
-                ? `<span class="aigrader-attempt-badge ag-badge ag-badge-info">${escapeHtml(
+                ? `<span class="mds-badge mds-badge--pill mds-badge--info aigrader-attempt-badge">${escapeHtml(
                     strings.attemptnumberofmax.replace('{$a->num}', attemptNum).replace('{$a->total}', maxAttempts))}</span>`
-                : `<span class="aigrader-attempt-badge ag-badge ag-badge-info">${escapeHtml(
+                : `<span class="mds-badge mds-badge--pill mds-badge--info aigrader-attempt-badge">${escapeHtml(
                     strings.attemptnumber.replace('{$a}', attemptNum))}</span>`;
 
             // Build previous attempt section if available
@@ -1354,16 +1401,17 @@ define(['jquery', 'core/str', 'core/notification', 'core/log'], function($, Str,
                 // because it says what is still to come, not that the learner failed.
                 const prevGradeNum = prevGrade === null ? null : parseFloat(prevGrade);
                 const prevGradeBadgeClass = prevGradeNum !== null && prevGradeNum >= 100
-                    ? 'ag-badge-success' : 'ag-badge-warning';
+                    ? 'mds-badge--success' : 'mds-badge--warning';
                 previousAttemptHtml = `
                     <div class="aigrader-previous-attempt">
-                        <button type="button" class="aigrader-previous-toggle" data-expanded="false">
+                        <button type="button" data-expanded="false"
+                            class="mds-btn btn btn-ghost mds-btn--size-sm aigrader-previous-toggle">
                             <svg class="aigrader-chevron ag-icon-xs" xmlns="http://www.w3.org/2000/svg"
                                  viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                 <polyline points="9 18 15 12 9 6"/>
                             </svg>
                             <span>${escapeHtml(strings.previousattempt)}</span>
-                            <span class="aigrader-previous-grade ag-badge ${prevGradeBadgeClass}">${prevGradeDisplay}</span>
+                            <span class="mds-badge mds-badge--pill ${prevGradeBadgeClass} aigrader-previous-grade">${prevGradeDisplay}</span>
                         </button>
                         <div class="aigrader-previous-content" style="display: none;">
                             <div class="aigrader-previous-feedback">${renderPreviousSummary(prevFeedback)}</div>
@@ -1395,19 +1443,26 @@ define(['jquery', 'core/str', 'core/notification', 'core/log'], function($, Str,
                             <span class="aigrader-feedback-label">${escapeHtml(strings.feedback_to_learner)}</span>
                             <span class="aigrader-feedback-barline-right">
                                 ${resp.languagelabel
-                                    ? `<span class="aigrader-lang-pill">`
+                                    ? `<span class="mds-badge mds-badge--pill mds-badge--subtle mds-badge--secondary aigrader-lang-pill">`
                                         + `${escapeHtml(resp.languagelabel)}</span>`
                                     : ''}
-                                <span class="aigrader-saved-pill" id="saved-pill-${id}"
+                                <span class="mds-badge mds-badge--pill mds-badge--success aigrader-saved-pill"
+                                      id="saved-pill-${id}"
                                       hidden>${escapeHtml(strings.changes_saved)}</span>
-                                <span class="aigrader-grade-select">
-                                    <label for="grade-select-${id}">${strings.grade_label}</label>
-                                    <select class="aigrader-grade-dropdown" id="grade-select-${id}">
-                                        ${gradeOptions}
-                                    </select>
+                                <span class="mds-select aigrader-grade-select">
+                                    <span class="mds-select-label-row">
+                                        <label class="mds-select-label"
+                                               for="grade-select-${id}">${strings.grade_label}</label>
+                                    </span>
+                                    <span class="mds-select-field-wrapper">
+                                        <select class="mds-select-field aigrader-grade-dropdown"
+                                                id="grade-select-${id}">
+                                            ${gradeOptions}
+                                        </select>
+                                    </span>
                                 </span>
                                 <button type="button" data-id="${id}"
-                                        class="aigrader-btn aigrader-btn-sm aigrader-btn-outline aigrader-toggle-edit-btn">
+                                        class="mds-btn btn btn-outline-secondary mds-btn--size-sm aigrader-btn aigrader-btn-sm aigrader-btn-outline aigrader-toggle-edit-btn">
                                     <svg class="ag-icon-xs" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"
                                          fill="none" stroke="currentColor" stroke-width="2">
                                         <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
@@ -1417,7 +1472,7 @@ define(['jquery', 'core/str', 'core/notification', 'core/log'], function($, Str,
                                 </button>
                                 <span class="aigrader-edit-actions" id="edit-actions-${id}" hidden>
                                     <button type="button" data-id="${id}"
-                                            class="aigrader-btn aigrader-btn-sm aigrader-btn-primary aigrader-save-edit-btn">
+                                            class="mds-btn btn btn-primary mds-btn--size-sm aigrader-btn aigrader-btn-sm aigrader-btn-primary aigrader-save-edit-btn">
                                         <svg class="ag-icon-xs" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"
                                              fill="none" stroke="currentColor" stroke-width="2">
                                             <polyline points="20 6 9 17 4 12"/>
@@ -1425,18 +1480,18 @@ define(['jquery', 'core/str', 'core/notification', 'core/log'], function($, Str,
                                         ${escapeHtml(strings.save_changes)}
                                     </button>
                                     <button type="button" data-id="${id}"
-                                            class="aigrader-btn aigrader-btn-sm aigrader-btn-outline aigrader-cancel-edit-btn">
+                                            class="mds-btn btn btn-outline-secondary mds-btn--size-sm aigrader-btn aigrader-btn-sm aigrader-btn-outline aigrader-cancel-edit-btn">
                                         ${escapeHtml(strings.cancel)}
                                     </button>
                                 </span>
                             </span>
                         </div>
-                        <textarea class="aigrader-feedback-edit" id="feedback-edit-${id}" readonly></textarea>
+                        <textarea class="mds-textarea-field aigrader-feedback-edit" id="feedback-edit-${id}" readonly></textarea>
                         <div class="aigrader-approval-actions">
                             <span class="aigrader-review-hint" id="review-hint-${id}"
                                   hidden>${escapeHtml(strings.read_answer_first)}</span>
                             <button type="button"
-                                    class="aigrader-btn aigrader-btn-primary aigrader-approve-btn
+                                    class="mds-btn btn btn-primary mds-btn--size-md aigrader-btn aigrader-btn-primary aigrader-approve-btn
                                            ag-btn-base ag-btn-primary"
                                     data-qubaid="${qubaid}" data-slot="${slot}" data-id="${id}">
                                 <svg class="ag-icon-sm ag-icon-fixed" xmlns="http://www.w3.org/2000/svg"
@@ -1676,10 +1731,20 @@ define(['jquery', 'core/str', 'core/notification', 'core/log'], function($, Str,
             approved: strings.status_approved,
             manual: strings.status_manual
         };
+        const variants = {
+            pending: 'mds-badge--subtle mds-badge--secondary',
+            grading: 'mds-badge--info',
+            graded: 'mds-badge--success',
+            approved: 'mds-badge--success',
+            manual: 'mds-badge--warning'
+        };
         $('#status-' + id)
             .removeClass('aigrader-status-pending aigrader-status-grading '
-                + 'aigrader-status-graded aigrader-status-approved aigrader-status-manual')
+                + 'aigrader-status-graded aigrader-status-approved aigrader-status-manual '
+                + 'mds-badge--subtle mds-badge--secondary mds-badge--info '
+                + 'mds-badge--success mds-badge--warning')
             .addClass('aigrader-status-' + state)
+            .addClass(variants[state] || variants.pending)
             .text(labels[state] || labels.pending);
     }
 
@@ -1760,9 +1825,15 @@ define(['jquery', 'core/str', 'core/notification', 'core/log'], function($, Str,
                 // and resend only once the assessor has written something.
                 if (resp.needsacknowledgement && $(`#aigrader-ack-${id}`).length === 0) {
                     $btn.before(
-                        `<div id="aigrader-ack-${id}" class="aigrader-ack">` +
-                        `<label for="aigrader-ack-input-${id}">${escapeHtml(resp.message)}</label>` +
-                        `<textarea id="aigrader-ack-input-${id}" class="aigrader-ack-input" rows="2"></textarea>` +
+                        `<div id="aigrader-ack-${id}" class="mds-textarea aigrader-ack">` +
+                        `<div class="mds-textarea-label-row">` +
+                        `<label class="mds-textarea-label"` +
+                        ` for="aigrader-ack-input-${id}">${escapeHtml(resp.message)}</label>` +
+                        `</div>` +
+                        `<div class="mds-textarea-field-wrapper">` +
+                        `<textarea id="aigrader-ack-input-${id}"` +
+                        ` class="mds-textarea-field aigrader-ack-input" rows="2"></textarea>` +
+                        `</div>` +
                         `</div>`
                     );
                     $(`#aigrader-ack-input-${id}`).trigger('focus');
@@ -2000,7 +2071,14 @@ define(['jquery', 'core/str', 'core/notification', 'core/log'], function($, Str,
 
             let html = '';
             resp.documents.forEach(doc => {
-                const statusClass = 'aigrader-doc-status-' + doc.status;
+                const docVariants = {
+                    ready: 'mds-badge--success',
+                    processing: 'mds-badge--info',
+                    failed: 'mds-badge--danger'
+                };
+                const statusClass = 'mds-badge mds-badge--pill '
+                    + (docVariants[doc.status] || 'mds-badge--subtle mds-badge--secondary')
+                    + ' aigrader-doc-status-' + doc.status;
                 const statusText = strings['document_' + doc.status] || doc.status;
                 const sizeKB = Math.round(doc.sizeBytes / 1024);
 
@@ -2017,7 +2095,9 @@ define(['jquery', 'core/str', 'core/notification', 'core/log'], function($, Str,
                         <div class="aigrader-doc-meta">${sizeKB} KB</div>
                     </div>
                     <span class="aigrader-doc-status ${statusClass}">${escapeHtml(statusText)}</span>
-                    <button class="aigrader-doc-delete" data-docid="${escapeHtml(doc.id)}"
+                    <button type="button" data-docid="${escapeHtml(doc.id)}"
+                            class="mds-btn btn btn-ghost mds-btn--size-sm aigrader-doc-delete"
+                            aria-label="${escapeHtml(strings.document_delete)}"
                             title="${escapeHtml(strings.document_delete)}">
                         <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"
                              fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -2219,6 +2299,9 @@ define(['jquery', 'core/str', 'core/notification', 'core/log'], function($, Str,
             {key: 'error', component: 'quiz_aigrader'},
             {key: 'error_connection', component: 'quiz_aigrader'},
             {key: 'error_fetching_credits', component: 'quiz_aigrader'},
+            {key: 'error_fetching_credits_title', component: 'quiz_aigrader'},
+            {key: 'setup_needed', component: 'quiz_aigrader'},
+            {key: 'setup_open', component: 'quiz_aigrader'},
             {key: 'error_grading', component: 'quiz_aigrader'},
             {key: 'no_essays', component: 'quiz_aigrader'},
             {key: 'no_essays_message', component: 'quiz_aigrader'},
@@ -2303,6 +2386,9 @@ define(['jquery', 'core/str', 'core/notification', 'core/log'], function($, Str,
                 strings.error,
                 strings.error_connection,
                 strings.error_fetching_credits,
+                strings.error_fetching_credits_title,
+                strings.setup_needed,
+                strings.setup_open,
                 strings.error_grading,
                 strings.no_essays,
                 strings.no_essays_message,
@@ -2503,7 +2589,11 @@ define(['jquery', 'core/str', 'core/notification', 'core/log'], function($, Str,
         // Document section toggle
         $(document).on('click', '#aigrader-documents-header, #aigrader-documents-toggle', function(e) {
             e.stopPropagation();
-            $('#aigrader-documents').toggleClass('is-collapsed');
+            const collapsed = $('#aigrader-documents').toggleClass('is-collapsed')
+                .hasClass('is-collapsed');
+            // Keep the announced state true, or a screen reader says "expanded" on a
+            // panel that is shut.
+            $('#aigrader-documents-toggle').attr('aria-expanded', collapsed ? 'false' : 'true');
         });
 
         // Document upload handler

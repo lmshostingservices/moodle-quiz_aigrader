@@ -121,6 +121,17 @@ class formatter {
             $html = self::flatten_nested_lists($html);
         }
 
+        // A rubric typed as plain lines but stored as HTML - which is what a numbered list
+        // pasted into a field without the editor becomes - carries its structure only in its
+        // newlines, and HTML treats those as ordinary space. Without this the lines read as
+        // one run-on line, so criteria an assessor can see plainly were counted as free text
+        // and the response was marked holistically instead of per criterion. Only text with
+        // no block markup of its own is affected, so a real HTML rubric is untouched.
+        if (strpos($html, "\n") !== false
+            && !preg_match('~<(p|br|li|ul|ol|div|tr|table|h[1-6])\b~i', $html)) {
+            $html = preg_replace('~\R~u', '<br>', $html);
+        }
+
         // Full-width brackets and colons, as typed in Chinese and Japanese, read as their
         // ordinary forms so "（2分）" is read as marks.
         $html = str_replace(['（', '）', '［', '］', '：'], ['(', ')', '[', ']', ':'], $html);

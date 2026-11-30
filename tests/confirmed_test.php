@@ -165,7 +165,9 @@ final class confirmed_test extends \advanced_testcase {
         $resolved = criteria::for_fields('', self::SAM_TEXT, '', 2.0, 1.0);
         $this->assertSame(criteria::CERTAIN, $resolved['confidence']);
 
-        // Required: even a rubric read exactly is not used until confirmed.
+        // Required: on a site that requires confirmation, even a rubric read exactly is
+        // not used until a person confirms it.
+        set_config('criteria_confirmation', 1, 'quiz_aigrader');
         $applied = confirmed::apply($resolved, ['state' => confirmed::STATE_REQUIRED, 'criteria' => [], 'record' => null]);
         $this->assertSame([], $applied['criteria']);
         $this->assertSame(confirmed::STATE_REQUIRED, $applied['confirmation']);
@@ -217,16 +219,72 @@ final class confirmed_test extends \advanced_testcase {
     }
 
     /**
-     * The setting is on unless switched off.
+     * Pinning the grading rules is empty unless a site sets it, so a site that has pinned
+     * nothing sends exactly the request it sent before.
      */
-    public function test_required_setting(): void {
+    public function test_prompt_version_pin_is_empty_by_default(): void {
+        $this->resetAfterTest();
+        unset_config('promptversion', 'quiz_aigrader');
+        $this->assertSame('', (string)get_config('quiz_aigrader', 'promptversion'));
+
+        set_config('promptversion', 'v4-2026-11', 'quiz_aigrader');
+        $this->assertSame('v4-2026-11', (string)get_config('quiz_aigrader', 'promptversion'));
+    }
+
+    /**
+     * Requiring confirmation is off unless the site switches it on.
+     */
+    public function test_strict_setting(): void {
         $this->resetAfterTest();
         unset_config('criteria_confirmation', 'quiz_aigrader');
+        $this->assertFalse(confirmed::strict());
+        set_config('criteria_confirmation', 0, 'quiz_aigrader');
+        $this->assertFalse(confirmed::strict());
+        set_config('criteria_confirmation', 1, 'quiz_aigrader');
+        $this->assertTrue(confirmed::strict());
+
+        // The criteria check itself is always in use, whichever way the gate is set.
         $this->assertTrue(confirmed::required());
         set_config('criteria_confirmation', 0, 'quiz_aigrader');
-        $this->assertFalse(confirmed::required());
-        $this->assertSame(confirmed::STATE_OFF, confirmed::state(1, 1, 'x', 1.0)['state']);
-        set_config('criteria_confirmation', 1, 'quiz_aigrader');
         $this->assertTrue(confirmed::required());
+    }
+
+    /**
+     * An unconfirmed question marks against its author's guidance unless the site
+     * requires confirmation. This is the behaviour sites had before the criteria
+     * check existed, and adding the check must not take it away from them.
+     */
+    public function test_unconfirmed_falls_back_to_the_guidance(): void {
+        $this->resetAfterTest();
+
+        $resolved = criteria::for_fields(
+            '<ul><li>Names the hazard (1 mark)</li><li>States the control (1 mark)</li></ul>',
+            '',
+            '',
+            2.0,
+            2.0
+        );
+        $this->assertCount(2, $resolved['criteria']);
+
+        $notconfirmed = ['state' => confirmed::STATE_REQUIRED, 'criteria' => [], 'record' => null];
+        $stale = ['state' => confirmed::STATE_STALE, 'criteria' => [], 'record' => null];
+
+        // Not required: the question marks against what its author wrote, as before.
+        unset_config('criteria_confirmation', 'quiz_aigrader');
+        $this->assertCount(2, confirmed::apply($resolved, $notconfirmed)['criteria']);
+        // A question edited after confirmation keeps marking rather than stopping.
+        $this->assertCount(2, confirmed::apply($resolved, $stale)['criteria']);
+
+        // Required: nothing reaches a mark without a person, so the reading is a
+        // proposal only and the question gets one overall mark.
+        set_config('criteria_confirmation', 1, 'quiz_aigrader');
+        $this->assertSame([], confirmed::apply($resolved, $notconfirmed)['criteria']);
+        $this->assertSame([], confirmed::apply($resolved, $stale)['criteria']);
+
+        // Either way, what was read is still reported so the panel can propose it.
+        $this->assertSame(
+            $resolved['confidence'],
+            confirmed::apply($resolved, $notconfirmed)['proposed']
+        );
     }
 }

@@ -124,6 +124,33 @@ define([], function() {
      * @param {string} text
      * @returns {HTMLElement}
      */
+    /**
+     * Wrap a field in the Moodle Design System Input anatomy.
+     *
+     * MDS styles its fields through the whole component (.mds-input .mds-input-field-wrapper
+     * .mds-input-field), so a field carrying only its own class gets none of the styling.
+     * The label is for screen readers here: each line is labelled by its column.
+     *
+     * @param {HTMLElement} field The input element.
+     * @param {String} label The accessible label.
+     * @param {String} extra Extra classes for the wrapper.
+     * @returns {HTMLElement} The .mds-input wrapper.
+     */
+    function mdsField(field, label, extra) {
+        const wrap = el('div', 'mds-input' + (extra ? ' ' + extra : ''));
+        const labelrow = el('div', 'mds-input-label-row');
+        const lab = el('label', 'mds-input-label accesshide', label);
+        if (field.id) {
+            lab.setAttribute('for', field.id);
+        }
+        labelrow.appendChild(lab);
+        const fieldwrap = el('div', 'mds-input-field-wrapper');
+        fieldwrap.appendChild(field);
+        wrap.appendChild(labelrow);
+        wrap.appendChild(fieldwrap);
+        return wrap;
+    }
+
     function el(tag, className, text) {
         const node = document.createElement(tag);
         if (className) {
@@ -332,7 +359,7 @@ define([], function() {
         const lines = el('div', 'aigrader-critedit-lines');
         list.appendChild(lines);
 
-        const add = el('button', 'aigrader-critedit-add', str('critedit_add'));
+        const add = el('button', 'mds-btn btn btn-outline-secondary mds-btn--size-sm aigrader-critedit-add', str('critedit_add'));
         add.type = 'button';
         box.appendChild(add);
 
@@ -341,7 +368,7 @@ define([], function() {
         const hint = el('span', 'aigrader-critedit-hint');
         const message = el('div', 'aigrader-critedit-message');
         message.setAttribute('role', 'alert');
-        const scale = el('button', 'aigrader-critedit-scale');
+        const scale = el('button', 'mds-btn btn btn-outline-secondary mds-btn--size-sm aigrader-critedit-scale');
         scale.type = 'button';
         footer.appendChild(total);
         footer.appendChild(scale);
@@ -350,15 +377,15 @@ define([], function() {
         box.appendChild(message);
 
         const buttons = el('div', 'aigrader-critedit-buttons');
-        const save = el('button', 'aigrader-critedit-save', str('critedit_save'));
+        const save = el('button', 'mds-btn btn btn-primary mds-btn--size-md aigrader-critedit-save', str('critedit_save'));
         save.type = 'button';
-        const cancel = el('button', 'aigrader-critedit-cancel', str('critedit_cancel'));
+        const cancel = el('button', 'mds-btn btn btn-ghost mds-btn--size-md aigrader-critedit-cancel', str('critedit_cancel'));
         cancel.type = 'button';
         buttons.appendChild(save);
         buttons.appendChild(cancel);
         let reset = null;
         if (row.dataset.state === 'confirmed') {
-            reset = el('button', 'aigrader-critedit-reset', str('critedit_reset'));
+            reset = el('button', 'mds-btn btn btn-outline-danger mds-btn--size-md aigrader-critedit-reset', str('critedit_reset'));
             reset.type = 'button';
             buttons.appendChild(reset);
         }
@@ -408,19 +435,19 @@ define([], function() {
          */
         const addLine = value => {
             const line = el('div', 'aigrader-critedit-line');
-            const label = el('input', 'aigrader-critedit-label');
+            const label = el('input', 'mds-input-field aigrader-critedit-label');
             label.type = 'text';
             label.maxLength = LABEL_LENGTH;
             label.value = value.label;
             label.setAttribute('aria-label', str('critedit_criterion'));
             label.placeholder = str('critedit_criterion');
-            const mark = el('input', 'aigrader-critedit-mark');
+            const mark = el('input', 'mds-input-field aigrader-critedit-mark');
             mark.type = 'text';
             mark.inputMode = 'decimal';
             mark.value = value.max;
             mark.setAttribute('aria-label', str('critedit_marks'));
             mark.placeholder = str('critedit_marks');
-            const remove = el('button', 'aigrader-critedit-remove', str('critedit_remove'));
+            const remove = el('button', 'mds-btn btn btn-ghost mds-btn--size-sm aigrader-critedit-remove', str('critedit_remove'));
             remove.type = 'button';
             remove.addEventListener('click', () => {
                 line.remove();
@@ -428,8 +455,8 @@ define([], function() {
             });
             label.addEventListener('input', refresh);
             mark.addEventListener('input', refresh);
-            line.appendChild(label);
-            line.appendChild(mark);
+            line.appendChild(mdsField(label, str('critedit_criterion'), 'aigrader-critedit-labelwrap'));
+            line.appendChild(mdsField(mark, str('critedit_marks'), 'aigrader-critedit-markwrap'));
             line.appendChild(remove);
             lines.appendChild(line);
             return line;
@@ -443,15 +470,35 @@ define([], function() {
             if (!(sum > 0)) {
                 return;
             }
-            // Two decimal places; whatever rounding leaves over goes to the largest criterion, so
-            // no criterion is pushed to zero by it.
-            const shares = values.map(v => Math.round(v * maxmark / sum * 100) / 100);
-            const left = Math.round((maxmark - shares.reduce((a, v) => a + v, 0)) * 100) / 100;
-            const largest = shares.indexOf(Math.max.apply(null, shares));
-            shares[largest] = Math.round((shares[largest] + left) * 100) / 100;
-            shares.forEach((share, i) => {
-                inputs[i].value = fmt(share);
-            });
+            // Share the question's mark in the proportions the guide wrote.
+            //
+            // The proportions are kept exactly as written. Where the exact shares happen to
+            // land on whole marks, halves or quarters they are used as they are, so four
+            // equal criteria on a 10-mark question stay at 2.5 each and 20/30/50 per cent
+            // come out as 2, 3 and 5.
+            //
+            // Otherwise the shares go to two decimals and whatever rounding leaves over is
+            // added to the LAST criterion: three criteria written for 10 marks each, on a
+            // question worth 10, become 3.33, 3.33 and 3.34. They are deliberately not
+            // rounded into whole marks like 4, 3, 3 - that would quietly make the first
+            // criterion worth more than the other two, which is a change to the marking
+            // scheme that the guide's author did not make and nobody confirmed. A hundredth
+            // of a mark between equals is immaterial; a whole mark between them is not.
+            const exact = values.map(v => v * maxmark / sum);
+            const onStep = (step) => exact.every(v => Math.abs(v / step - Math.round(v / step)) < 0.001);
+            let shares;
+            if ([1, 0.5, 0.25].some(onStep)) {
+                shares = exact.map(v => Math.round(v * 100) / 100);
+            } else {
+                shares = exact.map(v => Math.round(v * 100) / 100);
+                const left = Math.round((maxmark - shares.reduce((a, v) => a + v, 0)) * 100) / 100;
+                // The last criterion carries the remainder, unless that would empty it.
+                let target = shares.length - 1;
+                if (shares[target] + left <= 0) {
+                    target = shares.indexOf(Math.max.apply(null, shares));
+                }
+                shares[target] = Math.round((shares[target] + left) * 100) / 100;
+            }
             refresh();
             save.focus();
         });

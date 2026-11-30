@@ -54,14 +54,36 @@ class confirmed {
     public const LABEL_LENGTH = 200;
 
     /**
-     * Whether the site requires criteria to be confirmed before they are used.
+     * Whether the criteria check is in use on this site.
+     *
+     * Always true: the panel proposes criteria and records who confirmed them, which is
+     * worth having whether or not confirmation gates the mark. Whether an unconfirmed
+     * question is held back is a separate question, answered by strict().
      *
      * @return bool
      */
     public static function required(): bool {
-        $value = get_config('quiz_aigrader', 'criteria_confirmation');
-        // On unless switched off: an unset value is the default.
-        return $value === false || $value === null || $value === '' || (bool)(int)$value;
+        return true;
+    }
+
+    /**
+     * Whether a question must be confirmed before its criteria may drive a mark.
+     *
+     * Off unless the site switches it on. A site that never set this marked, before the
+     * criteria check existed, with whatever its question authors wrote in Information for
+     * graders; leaving it off keeps that working exactly as it did, and confirming a
+     * question improves it rather than being the price of it. A site that wants no
+     * criterion to reach a mark without a person behind it turns this on, and then an
+     * unconfirmed question gets one overall mark until an assessor confirms it.
+     *
+     * Note the difference between a stored 0 and no value at all is deliberate: releases
+     * 5.0.4 to 5.0.6 treated an unset value as on, so a site that deliberately switched
+     * confirmation on in that window has a stored 1 and keeps it.
+     *
+     * @return bool
+     */
+    public static function strict(): bool {
+        return (bool)(int)get_config('quiz_aigrader', 'criteria_confirmation');
     }
 
     /**
@@ -257,9 +279,6 @@ class confirmed {
      *     'record' => the stored row or null]
      */
     public static function state(int $quizid, int $questionid, string $fieldshash, float $maxmark): array {
-        if (!self::required()) {
-            return ['state' => self::STATE_OFF, 'criteria' => [], 'record' => null];
-        }
         $record = self::get($quizid, $questionid, $maxmark);
         if (!$record) {
             return ['state' => self::STATE_REQUIRED, 'criteria' => [], 'record' => null];
@@ -402,7 +421,19 @@ class confirmed {
             $resolved['timeconfirmed'] = (int)$state['record']->timeconfirmed;
             return $resolved;
         }
-        // Not confirmed: what was read is a proposal only.
+        // Not confirmed, or confirmed against a question that has since changed.
+        //
+        // On a site that requires confirmation, what was read is a proposal only and the
+        // question gets one overall mark until an assessor confirms it.
+        //
+        // Otherwise the question marks the way it did before the criteria check existed:
+        // against the guidance its author wrote, read as resolve() read it. Confirming is
+        // then an improvement to a question, never the price of it, so adding the criteria
+        // check to a running site changes nothing until someone chooses to use it, and a
+        // question edited after it was confirmed keeps marking instead of stopping.
+        if (!self::strict()) {
+            return $resolved;
+        }
         $resolved['criteria'] = [];
         return $resolved;
     }

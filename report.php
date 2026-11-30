@@ -54,6 +54,17 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
         $context = context_module::instance($cm->id);
         require_capability('mod/quiz:viewreports', $context);
 
+        // Dismissing a notice writes a user preference, which is a state change, so a
+        // request without a valid key is ignored rather than refused: a forged link should
+        // quietly do nothing. The notice itself is per person and never blocks the page.
+        $dismiss = optional_param('aigdismiss', '', PARAM_ALPHANUMEXT);
+        if ($dismiss !== '' && confirm_sesskey()) {
+            $allowed = ['confirm_invite', 'notifications_off'];
+            if (in_array($dismiss, $allowed, true)) {
+                set_user_preference('quiz_aigrader_hide_' . $dismiss, 1);
+            }
+        }
+
         // Work out which group, if any, the essay list must be restricted to.
         $groupmode = groups_get_activity_groupmode($cm, $course);
         $groupid = 0;
@@ -122,7 +133,10 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
 
         // The editor in the Marking criteria check, where an assessor confirms each question's
         // criteria before they drive the breakdown.
-        if (\quiz_aigrader\local\confirmed::required() && has_capability('quiz/aigrader:confirmcriteria', $context)) {
+        // Only a site that REQUIRES confirmation presents it as outstanding work. Where it
+        // is not required the panel stays the plain check it was before 5.0.4: the criteria
+        // are in use, and nothing asks the assessor to act.
+        if (\quiz_aigrader\local\confirmed::strict() && has_capability('quiz/aigrader:confirmcriteria', $context)) {
             $limits = \quiz_aigrader\local\criteria::limits();
             $PAGE->requires->js_call_amd('quiz_aigrader/criteria_editor', 'init', [[
                 'cmid' => $cm->id,
@@ -159,7 +173,7 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
     private function render_container_start() {
         global $CFG;
         $ajaxurl = $CFG->wwwroot . '/mod/quiz/report/aigrader/ajax.php';
-        echo html_writer::start_div('aigrader-container', [
+        echo html_writer::start_div('aigrader-container mds-premium', [
             'id' => 'aigrader-root',
             'data-ajaxurl' => $ajaxurl,
         ]);
@@ -232,7 +246,7 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
 
         echo html_writer::start_div('aigrader-documents-header');
         echo html_writer::tag(
-            'h3',
+            'h2',
             '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="none" stroke="currentColor"'
             . ' stroke-width="2" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>'
             . '<polyline points="14 2 14 8 20 8"/></svg> '
@@ -243,7 +257,16 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
             'button',
             '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="none" stroke="currentColor"'
             . ' stroke-width="2" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>',
-            ['class' => 'aigrader-documents-toggle', 'id' => 'aigrader-documents-toggle', 'type' => 'button']
+            [
+                'class' => 'mds-btn btn btn-ghost mds-btn--size-sm aigrader-documents-toggle',
+                'id' => 'aigrader-documents-toggle',
+                'type' => 'button',
+                // An icon-only control carries its own name, or a screen reader announces
+                // only "button" (MDS: icon-only controls need an aria-label).
+                'aria-label' => get_string('documents_toggle_label', 'quiz_aigrader'),
+                'aria-expanded' => 'true',
+                'aria-controls' => 'aigrader-documents-content',
+            ]
         );
         echo html_writer::end_div();
 
@@ -319,11 +342,7 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
 
         // Feedback language dropdown.
         echo html_writer::start_div('aigrader-language-form');
-        echo html_writer::tag(
-            'label',
-            get_string('feedback_language', 'quiz_aigrader'),
-            ['for' => 'aigrader-feedback-language', 'class' => 'aigrader-language-label']
-        );
+
         $languages = [
             'en' => ['flag' => "\xF0\x9F\x87\xAC\xF0\x9F\x87\xA7", 'name' => 'English'],
             'en-AU' => ['flag' => "\xF0\x9F\x87\xA6\xF0\x9F\x87\xBA", 'name' => 'English (Australian)'],
@@ -384,25 +403,34 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
             'lv' => ['flag' => "\xF0\x9F\x87\xB1\xF0\x9F\x87\xBB", 'name' => 'Latvian (Latviesu)'],
             'et' => ['flag' => "\xF0\x9F\x87\xAA\xF0\x9F\x87\xAA", 'name' => 'Estonian (Eesti)'],
         ];
-        echo html_writer::start_tag(
-            'select',
-            ['id' => 'aigrader-feedback-language', 'class' => 'aigrader-language-select']
-        );
+        // MDS Select: the component styles its field through the whole anatomy, so the
+        // label, wrapper and chevron are rendered with it rather than the field alone.
+        $languageoptions = [];
         foreach ($languages as $code => $lang) {
-            // The language name only: flag emoji read as dated and render inconsistently across systems.
-            echo html_writer::tag('option', $lang['name'], ['value' => $code]);
+            // The language name only: flag emoji read as dated and render inconsistently.
+            $languageoptions[$code] = $lang['name'];
         }
-        echo html_writer::end_tag('select');
+        echo \quiz_aigrader\local\mds::select(
+            'aigrader-feedback-language',
+            get_string('feedback_language', 'quiz_aigrader'),
+            $languageoptions,
+            '',
+            ['class' => 'aigrader-language-select']
+        );
         echo html_writer::end_div();
 
         // Instructions textarea.
         echo html_writer::start_div('aigrader-instructions-form');
-        echo html_writer::tag('textarea', '', [
-            'id' => 'aigrader-extra-instructions',
-            'class' => 'aigrader-instructions-textarea',
-            'placeholder' => get_string('extra_instructions_placeholder', 'quiz_aigrader'),
-            'rows' => 4,
-        ]);
+        echo \quiz_aigrader\local\mds::textarea(
+            'aigrader-extra-instructions',
+            get_string('extra_instructions', 'quiz_aigrader'),
+            [
+                'class' => 'aigrader-instructions-textarea',
+                'placeholder' => get_string('extra_instructions_placeholder', 'quiz_aigrader'),
+                'rows' => 4,
+            ],
+            true
+        );
         echo html_writer::start_div('aigrader-instructions-actions');
         echo html_writer::tag(
             'button',
@@ -414,7 +442,7 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
             [
                 'id' => 'aigrader-save-instructions',
                 'type' => 'button',
-                'class' => 'aigrader-btn aigrader-btn-secondary aigrader-btn-sm',
+                'class' => 'mds-btn btn btn-secondary mds-btn--size-sm aigrader-btn aigrader-btn-secondary aigrader-btn-sm',
             ]
         );
         echo html_writer::tag(
@@ -459,55 +487,41 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
 
         // Course filter.
         echo html_writer::start_div('aigrader-filter-group');
-        echo html_writer::tag(
-            'label',
+        echo \quiz_aigrader\local\mds::select(
+            'aigrader-filter-course',
             get_string('filter_course', 'quiz_aigrader'),
-            ['for' => 'aigrader-filter-course']
-        );
-        echo html_writer::tag(
-            'select',
-            '<option value="0">' . get_string('all_courses', 'quiz_aigrader') . '</option>',
-            ['id' => 'aigrader-filter-course', 'class' => 'aigrader-filter-select']
+            ['0' => get_string('all_courses', 'quiz_aigrader')],
+            '',
+            ['class' => 'aigrader-filter-select']
         );
         echo html_writer::end_div();
 
         // Grader filter.
         echo html_writer::start_div('aigrader-filter-group');
-        echo html_writer::tag(
-            'label',
+        echo \quiz_aigrader\local\mds::select(
+            'aigrader-filter-grader',
             get_string('filter_grader', 'quiz_aigrader'),
-            ['for' => 'aigrader-filter-grader']
-        );
-        echo html_writer::tag(
-            'select',
-            '<option value="0">' . get_string('all_graders', 'quiz_aigrader') . '</option>',
-            ['id' => 'aigrader-filter-grader', 'class' => 'aigrader-filter-select']
+            ['0' => get_string('all_graders', 'quiz_aigrader')],
+            '',
+            ['class' => 'aigrader-filter-select']
         );
         echo html_writer::end_div();
 
         // Date from filter.
         echo html_writer::start_div('aigrader-filter-group');
-        echo html_writer::tag(
-            'label',
+        echo \quiz_aigrader\local\mds::input(
+            'aigrader-filter-datefrom',
             get_string('filter_date_from', 'quiz_aigrader'),
-            ['for' => 'aigrader-filter-datefrom']
-        );
-        echo html_writer::empty_tag(
-            'input',
-            ['type' => 'date', 'id' => 'aigrader-filter-datefrom', 'class' => 'aigrader-filter-input']
+            ['type' => 'date', 'class' => 'aigrader-filter-input']
         );
         echo html_writer::end_div();
 
         // Date to filter.
         echo html_writer::start_div('aigrader-filter-group');
-        echo html_writer::tag(
-            'label',
+        echo \quiz_aigrader\local\mds::input(
+            'aigrader-filter-dateto',
             get_string('filter_date_to', 'quiz_aigrader'),
-            ['for' => 'aigrader-filter-dateto']
-        );
-        echo html_writer::empty_tag(
-            'input',
-            ['type' => 'date', 'id' => 'aigrader-filter-dateto', 'class' => 'aigrader-filter-input']
+            ['type' => 'date', 'class' => 'aigrader-filter-input']
         );
         echo html_writer::end_div();
 
@@ -515,7 +529,7 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
         echo html_writer::tag('button', get_string('apply_filters', 'quiz_aigrader'), [
             'id' => 'aigrader-stats-apply',
             'type' => 'button',
-            'class' => 'aigrader-btn aigrader-btn-sm aigrader-btn-primary',
+            'class' => 'mds-btn btn btn-primary mds-btn--size-sm aigrader-btn aigrader-btn-sm aigrader-btn-primary',
         ]);
 
         echo html_writer::end_div();
@@ -812,33 +826,31 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
             ]);
         }
 
-        echo html_writer::tag('label', get_string('filter_submitted_from', 'quiz_aigrader'), [
-            'for' => 'aigrader-datefrom',
-            'class' => 'aigrader-date-filter-label',
-        ]);
-        echo html_writer::empty_tag('input', [
-            'type' => 'date',
-            'id' => 'aigrader-datefrom',
-            'name' => 'datefrom',
-            'class' => 'aigrader-date-filter-input',
-            'value' => $this->format_filter_date($datefrom),
-        ]);
+        echo \quiz_aigrader\local\mds::input(
+            'aigrader-datefrom',
+            get_string('filter_submitted_from', 'quiz_aigrader'),
+            [
+                'type' => 'date',
+                'name' => 'datefrom',
+                'class' => 'aigrader-date-filter-input',
+                'value' => $this->format_filter_date($datefrom),
+            ]
+        );
 
-        echo html_writer::tag('label', get_string('filter_submitted_to', 'quiz_aigrader'), [
-            'for' => 'aigrader-dateto',
-            'class' => 'aigrader-date-filter-label',
-        ]);
-        echo html_writer::empty_tag('input', [
-            'type' => 'date',
-            'id' => 'aigrader-dateto',
-            'name' => 'dateto',
-            'class' => 'aigrader-date-filter-input',
-            'value' => $this->format_filter_date($dateto),
-        ]);
+        echo \quiz_aigrader\local\mds::input(
+            'aigrader-dateto',
+            get_string('filter_submitted_to', 'quiz_aigrader'),
+            [
+                'type' => 'date',
+                'name' => 'dateto',
+                'class' => 'aigrader-date-filter-input',
+                'value' => $this->format_filter_date($dateto),
+            ]
+        );
 
         echo html_writer::empty_tag('input', [
             'type' => 'submit',
-            'class' => 'aigrader-date-filter-apply',
+            'class' => 'mds-btn btn btn-secondary mds-btn--size-sm aigrader-date-filter-apply',
             'value' => get_string('filter_apply', 'quiz_aigrader'),
         ]);
 
@@ -901,7 +913,7 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
             [
                 'id' => 'aigrader-refresh-btn',
                 'type' => 'button',
-                'class' => 'aigrader-btn aigrader-btn-secondary ag-btn-base',
+                'class' => 'mds-btn btn btn-secondary mds-btn--size-md aigrader-btn aigrader-btn-secondary ag-btn-base',
             ]
         );
 
@@ -911,25 +923,38 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
             . ' stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24">'
             . '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10"/></svg> '
             . get_string('grade_all', 'quiz_aigrader')
-            . ' <span id="aigrader-essay-count" class="aigrader-count-badge">0</span>',
+            . ' <span id="aigrader-essay-count" class="mds-badge mds-badge--pill mds-badge--secondary aigrader-count-badge">0</span>',
             [
                 'id' => 'aigrader-gradeall-btn',
                 'type' => 'button',
-                'class' => 'aigrader-btn aigrader-btn-primary ag-btn-base ag-btn-primary',
+                'class' => 'mds-btn btn btn-primary mds-btn--size-md aigrader-btn aigrader-btn-primary ag-btn-base ag-btn-primary',
             ]
         );
 
         // Search box.
-        echo html_writer::start_div('aigrader-search-wrapper ag-flex-center');
+        // MDS Input, composed as a search field. The label is for screen readers: the
+        // placeholder is an example, never the label.
+        echo html_writer::start_div('mds-input mds-search-input aigrader-search-wrapper');
+        echo html_writer::div(
+            html_writer::tag(
+                'label',
+                get_string('search_student', 'quiz_aigrader'),
+                ['class' => 'mds-input-label accesshide', 'for' => 'aigrader-search']
+            ),
+            'mds-input-label-row'
+        );
+        echo html_writer::start_div('mds-input-field-wrapper');
         echo '<svg class="aigrader-search-icon ag-icon-sm ag-icon-fixed" xmlns="http://www.w3.org/2000/svg"'
-            . ' width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">'
+            . ' width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"'
+            . ' viewBox="0 0 24 24" aria-hidden="true">'
             . '<circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>';
         echo html_writer::empty_tag('input', [
-            'type' => 'text',
+            'type' => 'search',
             'id' => 'aigrader-search',
-            'class' => 'aigrader-search-input',
+            'class' => 'mds-input-field aigrader-search-input',
             'placeholder' => get_string('search_student', 'quiz_aigrader'),
         ]);
+        echo html_writer::end_div();
         echo html_writer::end_div();
 
         echo html_writer::end_div();
@@ -1168,6 +1193,7 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
 
             $rows[] = [
                 'rowid'        => $record->qubaid . '-' . $record->slot,
+                'questionid'   => (int)$record->questionid,
                 'userid'       => $record->userid,
                 'fullname'     => format_string(fullname($user), true, ['context' => $context]),
                 'email'        => $user->email,
@@ -1244,10 +1270,17 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
                 ];
             }
         }
-        $this->render_criteria_check($criteriaquestions, $cm, $context);
+        $criteriaprovenance = $this->render_criteria_check($criteriaquestions, $cm, $context);
+        $this->render_quiet_state_notices($context);
 
         echo '<div class="aigrader-cards">';
-        echo html_writer::start_div('aigrader-table-wrapper');
+        // A region that scrolls must be reachable from the keyboard and must say what it
+        // is, or someone who cannot drag it sideways cannot read the columns at all.
+        echo html_writer::start_div('aigrader-table-wrapper', [
+            'tabindex' => '0',
+            'role' => 'group',
+            'aria-label' => get_string('queue_region', 'quiz_aigrader'),
+        ]);
         echo '<table class="aigrader-queue">';
         echo '<thead><tr>';
         // Moodle's own accesshide, not Bootstrap's sr-only. Both hide the label today, on
@@ -1296,7 +1329,8 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
             // The summary row: one line per response, always visible.
             echo '<tr class="aigrader-qrow">';
             echo '<td class="aigrader-q-expand">';
-            echo '<button type="button" class="aigrader-expand-btn" aria-expanded="false"'
+            echo '<button type="button" class="mds-btn btn btn-ghost mds-btn--size-sm'
+                . ' aigrader-expand-btn" aria-expanded="false"'
                 . ' aria-controls="detail-' . s($r['rowid']) . '"'
                 . ' data-rowid="' . s($r['rowid']) . '">'
                 . '<svg class="aigrader-chevron" width="15" height="15" viewBox="0 0 24 24"'
@@ -1316,7 +1350,8 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
                 . s($r['rowid']) . '">&mdash;</span></td>';
 
             echo '<td class="aigrader-q-status">'
-                . '<span class="aigrader-status aigrader-status-pending" id="status-'
+                . '<span class="mds-badge mds-badge--pill mds-badge--subtle mds-badge--secondary'
+                . ' aigrader-status aigrader-status-pending" id="status-'
                 . s($r['rowid']) . '">' . get_string('status_pending', 'quiz_aigrader')
                 . '</span></td>';
 
@@ -1328,7 +1363,9 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
                         'userid' => $r['userid'],
                     ]);
                     echo '<a href="' . $detailurl->out(false) . '" target="_blank"'
-                        . ' class="ag-eg-badge ag-eg-badge-' . s($eglevel) . '"'
+                        . ' class="mds-badge mds-badge--pill mds-badge--has-icon'
+                        . ' ' . \quiz_aigrader\local\mds::eg_variant($eglevel)
+                        . ' ag-eg-badge ag-eg-badge-' . s($eglevel) . '"'
                         . ' title="Essay Guard: ' . s(ucfirst($eglevel)) . ' (' . $egscore . '/100)">'
                         . '<svg class="aigrader-eg-badge-icon" width="11" height="11" viewBox="0 0 24 24"'
                         . ' fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"'
@@ -1336,7 +1373,7 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
                         . s(ucfirst($eglevel)) . ' ' . $egscore
                         . '</a>';
                 } else {
-                    echo '<span class="ag-eg-badge ag-eg-badge-nodata">'
+                    echo '<span class="mds-badge mds-badge--pill mds-badge--subtle mds-badge--secondary ag-eg-badge ag-eg-badge-nodata">'
                         . get_string('essayguard_notassessed', 'quiz_aigrader') . '</span>';
                 }
                 echo '</td>';
@@ -1354,6 +1391,17 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
                 . s($r['fullname']) . ' &middot; '
                 . get_string('essay_question_n', 'quiz_aigrader', $r['slot']) . '</span>';
 
+            // Where this question's criteria came from. An assessor approves every mark, so
+            // they are told plainly whether the breakdown follows a scheme a person approved
+            // or a reading of the question's own marking guide.
+            $provkey = (int)($r['questionid'] ?? 0) . '-'
+                . \quiz_aigrader\local\criteria::fmt((float)$r['maxmark']);
+            if (!empty($criteriaprovenance[$provkey])) {
+                $prov = $criteriaprovenance[$provkey];
+                echo '<span class="aigrader-provenance aigrader-provenance-' . s($prov['kind']) . '">'
+                    . s($prov['text']) . '</span>';
+            }
+
             // Essay Guard inline badge - only if data exists.
             if ($eglevel !== null) {
                 $detailurl = new moodle_url('/plagiarism/essayguard/student.php', [
@@ -1361,7 +1409,9 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
                     'userid' => $r['userid'],
                 ]);
                 echo '<a href="' . $detailurl->out(false) . '" target="_blank"'
-                    . ' class="ag-eg-badge ag-eg-badge-' . s($eglevel) . '"'
+                    . ' class="mds-badge mds-badge--pill mds-badge--has-icon'
+                    . ' ' . \quiz_aigrader\local\mds::eg_variant($eglevel)
+                    . ' ag-eg-badge ag-eg-badge-' . s($eglevel) . '"'
                     . ' title="Essay Guard: ' . s(ucfirst($eglevel)) . ' (' . $egscore . '/100)">'
                     . '<svg class="aigrader-eg-badge-icon" width="11" height="11" viewBox="0 0 24 24" fill="none"'
                     . ' stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">'
@@ -1456,7 +1506,7 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
             // An attachment-only response has no text for the AI to read, so the button is
             // not offered at all rather than spending a credit to grade a filename.
             if (empty($r['attachmentonly'])) {
-                echo '<button class="aigrader-btn aigrader-btn-sm aigrader-btn-success aigrader-grade-btn'
+                echo '<button class="mds-btn btn btn-primary mds-btn--size-sm aigrader-btn aigrader-btn-sm aigrader-btn-success aigrader-grade-btn'
                     . ' ag-btn-base ag-btn-success"
                         data-qubaid="' . $r['qubaid'] . '"
                         data-slot="' . $r['slot'] . '"
@@ -1505,7 +1555,7 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
         echo '<svg class="aigrader-empty-icon" xmlns="http://www.w3.org/2000/svg" width="64" height="64" fill="none"'
             . ' stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">'
             . '<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>';
-        echo html_writer::tag('h3', get_string('all_graded', 'quiz_aigrader'), ['class' => 'aigrader-empty-title']);
+        echo html_writer::tag('h2', get_string('all_graded', 'quiz_aigrader'), ['class' => 'aigrader-empty-title']);
         echo html_writer::tag(
             'p',
             get_string('all_graded_message', 'quiz_aigrader'),
@@ -1551,7 +1601,7 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
 
         echo html_writer::start_div('aigrader-empty aigrader-no-results');
         echo html_writer::tag(
-            'h3',
+            'h2',
             get_string('filter_no_results', 'quiz_aigrader'),
             ['class' => 'aigrader-empty-title']
         );
@@ -1583,11 +1633,80 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
      * @param \context $context The quiz context.
      * @return void
      */
+    /**
+     * Notices for a setting whose off state is silent and has a consequence.
+     *
+     * A setting that is simply off is not worth anyone's attention. One whose off state
+     * quietly stops something the assessor assumes is happening is, and they are told once,
+     * where it matters, with the route to change it offered only to whoever can.
+     *
+     * @param \context $context The module context.
+     * @return void
+     */
+    private function render_quiet_state_notices($context) {
+        global $CFG;
+
+        // What this AI does and does not do, for the people using it (EU AI Act Art 4,
+        // AI literacy). Collapsed, so it is there when wanted and never in the way; its
+        // open state is remembered per person by the browser's own <details> behaviour.
+        echo '<details class="aigrader-literacy">'
+            . '<summary class="aigrader-literacy-summary">'
+            . get_string('literacy_heading', 'quiz_aigrader') . '</summary>'
+            . '<div class="aigrader-literacy-body">'
+            . '<p>' . get_string('literacy_what', 'quiz_aigrader') . '</p>'
+            . '<p>' . get_string('literacy_limits', 'quiz_aigrader') . '</p>'
+            . '<p>' . get_string('literacy_you', 'quiz_aigrader') . '</p>'
+            . '<p>' . get_string('literacy_report', 'quiz_aigrader') . '</p>'
+            . '</div></details>';
+
+        // AI marking paused for the site. Not dismissible: it is a live state of the
+        // system, not a one-off message, and an assessor needs it in front of them for as
+        // long as it lasts (EU AI Act Art 26(5)).
+        if (get_config('quiz_aigrader', 'ai_paused')) {
+            echo '<div class="aigrader-notice aigrader-notice-paused">'
+                . '<span class="aigrader-notice-text">'
+                . get_string('notice_aipaused', 'quiz_aigrader') . '</span></div>';
+        }
+
+        // Learners not being told their work is marked: they may never come back to look.
+        $notifying = get_config('quiz_aigrader', 'enable_student_notifications');
+        $off = ($notifying !== false && $notifying !== null && !(int)$notifying);
+        if (!$off || get_user_preferences('quiz_aigrader_hide_notifications_off', 0)) {
+            return;
+        }
+
+        $cansetit = has_capability('moodle/site:config', \context_system::instance());
+        $action = $cansetit
+            ? html_writer::link(
+                new moodle_url('/admin/settings.php', ['section' => 'quiz_aigrader']),
+                get_string('notice_notifications_turnon', 'quiz_aigrader'),
+                ['class' => 'aigrader-notice-action']
+            )
+            : '<span class="aigrader-notice-action">'
+                . get_string('notice_notifications_askadmin', 'quiz_aigrader') . '</span>';
+
+        echo '<div class="aigrader-notice aigrader-notice-quiet">'
+            . '<span class="aigrader-notice-text">'
+            . get_string('notice_notifications_off', 'quiz_aigrader') . '</span>'
+            . $action
+            . html_writer::link(
+                new moodle_url('/mod/quiz/report.php', [
+                    'id' => $this->currentcmid ?? optional_param('id', 0, PARAM_INT),
+                    'mode' => 'aigrader',
+                    'aigdismiss' => 'notifications_off',
+                    'sesskey' => sesskey(),
+                ]),
+                get_string('notice_dismiss', 'quiz_aigrader'),
+                ['class' => 'aigrader-notice-dismiss']
+            )
+            . '</div>';
+    }
+
     private function render_criteria_check(array $questions, $cm, $context) {
         global $PAGE;
 
         if (empty($questions)) {
-            return;
+            return [];
         }
         usort($questions, function ($a, $b) {
             return $a['slot'] <=> $b['slot'];
@@ -1595,7 +1714,7 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
 
         $policy = \quiz_aigrader\local\criteria::policy();
         $attention = ['too_many', 'too_few', 'total_mismatch', 'declared_mismatch'];
-        $confirming = \quiz_aigrader\local\confirmed::required();
+        $confirming = \quiz_aigrader\local\confirmed::strict();
         $canconfirm = $confirming && has_capability('quiz/aigrader:confirmcriteria', $context);
 
         // Responses can span versions of a question (each edit is a new version, and attempts
@@ -1610,6 +1729,7 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
             $marks[$q['questionid']][\quiz_aigrader\local\criteria::fmt($q['maxmark'])] = true;
         }
 
+        $provenance = [];
         $rowshtml = '';
         $issues = 0;
         $shown = 0;
@@ -1644,6 +1764,34 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
             $uncertain = $resolved['confidence'] === \quiz_aigrader\local\criteria::UNCERTAIN;
             $isconfirmed = $state['state'] === \quiz_aigrader\local\confirmed::STATE_CONFIRMED;
             $isstale = $state['state'] === \quiz_aigrader\local\confirmed::STATE_STALE;
+
+            // Where this question's criteria come from, for the marking card to show the
+            // assessor at the moment they approve. An assessor who cannot confirm anything
+            // still needs to know how much to trust the breakdown in front of them.
+            $provkey = (int)$q['questionid'] . '-' . \quiz_aigrader\local\criteria::fmt($q['maxmark']);
+            if ($isconfirmed) {
+                $who = core_user::get_user((int)$state['record']->confirmedby);
+                $provenance[$provkey] = [
+                    'kind' => 'confirmed',
+                    'text' => get_string('provenance_confirmed', 'quiz_aigrader', (object)[
+                        'name' => $who ? fullname($who) : get_string('provenance_someone', 'quiz_aigrader'),
+                        'date' => userdate((int)$state['record']->timeconfirmed, get_string('strftimedate')),
+                    ]),
+                ];
+            } else if ($none) {
+                $provenance[$provkey] = [
+                    'kind' => 'noguide',
+                    'text' => get_string('provenance_noguide', 'quiz_aigrader'),
+                ];
+            } else {
+                $provenance[$provkey] = [
+                    'kind' => $uncertain ? 'read_uncertain' : 'read_exact',
+                    'text' => get_string(
+                        $uncertain ? 'provenance_read_uncertain' : 'provenance_read_exact',
+                        'quiz_aigrader'
+                    ),
+                ];
+            }
             $notes = [];
             if (!$isconfirmed) {
                 foreach (\quiz_aigrader\local\criteria::warning_messages($resolved['warnings']) as $w) {
@@ -1742,28 +1890,31 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
                 if ($isconfirmed) {
                     $count = html_writer::span(
                         get_string('criteriacheck_confirmed', 'quiz_aigrader', count($state['criteria'])),
-                        'aigrader-critcheck-pill'
+                        'mds-badge mds-badge--pill mds-badge--success aigrader-critcheck-pill'
                     );
                 } else {
                     $count = html_writer::span(
                         get_string($isstale ? 'criteriacheck_reconfirm' : 'criteriacheck_toconfirm', 'quiz_aigrader'),
-                        'aigrader-critcheck-pill aigrader-critcheck-pill-attention'
+                        'mds-badge mds-badge--pill mds-badge--warning aigrader-critcheck-pill aigrader-critcheck-pill-attention'
                     );
                 }
             } else if ($none) {
                 $count = html_writer::span(
                     get_string('criteriacheck_none', 'quiz_aigrader'),
-                    'aigrader-critcheck-pill aigrader-critcheck-pill-attention'
+                    'mds-badge mds-badge--pill mds-badge--warning aigrader-critcheck-pill aigrader-critcheck-pill-attention'
                 );
             } else if ($uncertain) {
                 $count = html_writer::span(
                     get_string('criteriacheck_uncertain', 'quiz_aigrader'),
-                    'aigrader-critcheck-pill aigrader-critcheck-pill-attention'
+                    'mds-badge mds-badge--pill mds-badge--warning aigrader-critcheck-pill aigrader-critcheck-pill-attention'
                 );
             } else {
                 $count = html_writer::span(
                     (string)count($resolved['criteria']),
-                    'aigrader-critcheck-pill' . ($flagged ? ' aigrader-critcheck-pill-attention' : '')
+                    'mds-badge mds-badge--pill aigrader-critcheck-pill'
+                        . ($flagged
+                            ? ' mds-badge--warning aigrader-critcheck-pill-attention'
+                            : ' mds-badge--success')
                 );
             }
 
@@ -1822,8 +1973,16 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
                     . html_writer::tag(
                         'button',
                         get_string($isconfirmed ? 'criteriacheck_editconfirmed' : 'criteriacheck_confirm', 'quiz_aigrader'),
-                        ['type' => 'button', 'class' => 'aigrader-critcheck-review'
-                            . ($isconfirmed ? '' : ' aigrader-critcheck-review-primary')]
+                        [
+                            'type' => 'button',
+                            // MDS Button: one primary per view, so a question still to be
+                            // confirmed gets the emphasis and an already-confirmed one is
+                            // the quieter secondary.
+                            'class' => 'mds-btn btn mds-btn--size-sm aigrader-critcheck-review'
+                                . ($isconfirmed
+                                    ? ' btn-secondary'
+                                    : ' btn-primary aigrader-critcheck-review-primary'),
+                        ]
                     )
                     . '</div>';
             }
@@ -1837,7 +1996,7 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
         }
 
         if ($rowshtml === '') {
-            return;
+            return $provenance;
         }
 
         $total = $shown;
@@ -1873,18 +2032,43 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
             . ' id="aigrader-critcheck"' . $stringsattr . ($issues ? ' open' : '') . '>';
         echo '<summary class="aigrader-critcheck-summary">'
             . '<span class="aigrader-critcheck-title">' . get_string('criteriacheck_heading', 'quiz_aigrader') . '</span>'
-            . '<span class="aigrader-critcheck-status">' . s($summary) . '</span>'
+            . // A whole sentence is not a badge: MDS badges hold a short status, and this
+            // summary is a line of prose, which at phone width made the panel 321px wide
+            // and pushed the page sideways. It stays text, in the plugin's own tokens.
+            '<span class="aigrader-critcheck-status">' . s($summary) . '</span>'
             . '</summary>';
         echo '<div class="aigrader-critcheck-body">';
         if ($confirming) {
             echo '<p class="aigrader-critcheck-intro">' . get_string('criteriacheck_intro_confirm', 'quiz_aigrader') . '</p>';
+        } else if (has_capability('quiz/aigrader:confirmcriteria', $context)
+            && !get_user_preferences('quiz_aigrader_hide_confirm_invite', 0)) {
+            // An invitation, not a task: the questions below are already marking against
+            // their own guidance. Shown once per person, to whoever can actually act on it.
+            echo '<div class="aigrader-critcheck-invite">'
+                . '<p class="aigrader-critcheck-invite-text">'
+                . get_string('criteriacheck_invite', 'quiz_aigrader') . '</p>'
+                . html_writer::link(
+                    new moodle_url('/mod/quiz/report.php', [
+                        'id' => $cm->id,
+                        'mode' => 'aigrader',
+                        'aigdismiss' => 'confirm_invite',
+                        'sesskey' => sesskey(),
+                    ]),
+                    get_string('notice_dismiss', 'quiz_aigrader'),
+                    ['class' => 'aigrader-critcheck-invite-dismiss']
+                )
+                . '</div>';
         }
         if ($canconfirm && $exact > 0) {
             echo '<div class="aigrader-critcheck-bulk">'
                 . html_writer::tag(
                     'button',
                     get_string('criteriacheck_confirmall', 'quiz_aigrader', $exact),
-                    ['type' => 'button', 'class' => 'aigrader-critcheck-confirmall']
+                    [
+                        'type' => 'button',
+                        'class' => 'mds-btn btn btn-secondary mds-btn--size-sm '
+                            . 'aigrader-critcheck-confirmall',
+                    ]
                 )
                 . '<span class="aigrader-critcheck-bulkhint">' . get_string('criteriacheck_confirmall_hint', 'quiz_aigrader')
                 . '</span></div>';
@@ -1897,6 +2081,8 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
             . '<th scope="col">' . get_string('criteriacheck_notes', 'quiz_aigrader') . '</th>'
             . '</tr></thead><tbody>' . $rowshtml . '</tbody></table></div>';
         echo '</details>';
+
+        return $provenance;
     }
 
     /**

@@ -321,6 +321,10 @@ final class report_render_test extends \advanced_testcase {
      * be confirmed; once confirmed, it lists what was confirmed and by whom.
      */
     public function test_criteria_check_asks_for_confirmation(): void {
+        // From 5.0.7 requiring confirmation is off unless a site turns it on, so a test
+        // about the confirmation flow says so rather than relying on the default.
+        set_config('criteria_confirmation', 1, 'quiz_aigrader');
+
         global $DB, $USER;
 
         $html = $this->render();
@@ -371,6 +375,10 @@ final class report_render_test extends \advanced_testcase {
      * Editing the question after confirming asks for the criteria again.
      */
     public function test_editing_the_question_asks_for_confirmation_again(): void {
+        // From 5.0.7 requiring confirmation is off unless a site turns it on, so a test
+        // about the confirmation flow says so rather than relying on the default.
+        set_config('criteria_confirmation', 1, 'quiz_aigrader');
+
         global $DB, $USER;
 
         $question = $DB->get_record('question', ['qtype' => 'essay'], '*', IGNORE_MULTIPLE);
@@ -399,6 +407,168 @@ final class report_render_test extends \advanced_testcase {
     }
 
     /**
+     * The marking card says where the question's criteria came from, so an assessor who
+     * cannot confirm anything still knows how much to trust the breakdown they approve.
+     */
+    public function test_card_shows_where_criteria_came_from(): void {
+        set_config('criteria_confirmation', 0, 'quiz_aigrader');
+        $html = $this->render();
+        $this->assertStringContainsString('aigrader-provenance', $html);
+        // This question's guide cannot be read exactly: its marks do not add up.
+        // The card escapes it, so compare the escaped form.
+        $this->assertStringContainsString(
+            s(get_string('provenance_read_uncertain', 'quiz_aigrader')),
+            $html
+        );
+    }
+
+    /**
+     * Where confirmation is not required, whoever can confirm is invited to, once, and can
+     * put the invitation away for good. It is never presented as outstanding work.
+     */
+    public function test_confirm_invitation_is_offered_then_dismissible(): void {
+        set_config('criteria_confirmation', 0, 'quiz_aigrader');
+
+        $html = $this->render();
+        $this->assertStringContainsString(get_string('criteriacheck_invite', 'quiz_aigrader'), $html);
+        $this->assertStringContainsString('aigdismiss=confirm_invite', $html);
+        // An invitation, not a task.
+        $this->assertStringNotContainsString(get_string('criteriacheck_toconfirm', 'quiz_aigrader'), $html);
+
+        set_user_preference('quiz_aigrader_hide_confirm_invite', 1);
+        $this->assertStringNotContainsString(
+            get_string('criteriacheck_invite', 'quiz_aigrader'),
+            $this->render()
+        );
+    }
+
+    /**
+     * A non-editing teacher cannot confirm, so they are not invited to.
+     */
+    public function test_invitation_only_goes_to_whoever_can_act_on_it(): void {
+        set_config('criteria_confirmation', 0, 'quiz_aigrader');
+        $dg = $this->getDataGenerator();
+        $tutor = $dg->create_user();
+        $dg->enrol_user($tutor->id, $this->course->id, 'teacher');
+        $this->setUser($tutor);
+
+        $html = $this->render();
+        $this->assertStringNotContainsString(get_string('criteriacheck_invite', 'quiz_aigrader'), $html);
+        // They can still mark, and still see where the criteria came from.
+        $this->assertStringContainsString('aigrader-provenance', $html);
+    }
+
+    /**
+     * Learners silently not being told their work is marked is surfaced once, with the
+     * route to change it offered only to whoever holds that setting.
+     */
+    public function test_silent_notifications_off_is_surfaced(): void {
+        set_config('enable_student_notifications', 0, 'quiz_aigrader');
+
+        // An admin is told, and offered the setting.
+        $html = $this->render();
+        $this->assertStringContainsString(get_string('notice_notifications_off', 'quiz_aigrader'), $html);
+        $this->assertStringContainsString(get_string('notice_notifications_turnon', 'quiz_aigrader'), $html);
+
+        // A teacher is told, but pointed at their administrator rather than the setting.
+        $dg = $this->getDataGenerator();
+        $tutor = $dg->create_user();
+        $dg->enrol_user($tutor->id, $this->course->id, 'editingteacher');
+        $this->setUser($tutor);
+        $html = $this->render();
+        $this->assertStringContainsString(get_string('notice_notifications_off', 'quiz_aigrader'), $html);
+        $this->assertStringContainsString(get_string('notice_notifications_askadmin', 'quiz_aigrader'), $html);
+        $this->assertStringNotContainsString(get_string('notice_notifications_turnon', 'quiz_aigrader'), $html);
+
+        // Dismissed once, gone for that person.
+        set_user_preference('quiz_aigrader_hide_notifications_off', 1);
+        $this->assertStringNotContainsString(
+            get_string('notice_notifications_off', 'quiz_aigrader'),
+            $this->render()
+        );
+    }
+
+    /**
+     * Notifications on is the quiet, expected case and says nothing.
+     */
+    public function test_no_notice_when_notifications_are_on(): void {
+        set_config('enable_student_notifications', 1, 'quiz_aigrader');
+        $this->assertStringNotContainsString(
+            get_string('notice_notifications_off', 'quiz_aigrader'),
+            $this->render()
+        );
+    }
+
+    /**
+     * What the AI does, what it cannot do and who decides is always available to the
+     * people using it (EU AI Act Art 4). Not dismissible and not behind a capability.
+     */
+    public function test_ai_literacy_panel_is_always_available(): void {
+        $html = $this->render();
+        $this->assertStringContainsString(get_string('literacy_heading', 'quiz_aigrader'), $html);
+        $this->assertStringContainsString(get_string('literacy_limits', 'quiz_aigrader'), $html);
+        $this->assertStringContainsString(get_string('literacy_you', 'quiz_aigrader'), $html);
+
+        // A non-editing teacher, who can mark but change nothing, still sees it.
+        $dg = $this->getDataGenerator();
+        $tutor = $dg->create_user();
+        $dg->enrol_user($tutor->id, $this->course->id, 'teacher');
+        $this->setUser($tutor);
+        $this->assertStringContainsString(
+            get_string('literacy_heading', 'quiz_aigrader'),
+            $this->render()
+        );
+    }
+
+    /**
+     * A site that has paused AI marking says so, for as long as it lasts. Not dismissible:
+     * it is a live state of the system (EU AI Act Art 26(5)).
+     */
+    public function test_paused_state_is_shown_and_not_dismissible(): void {
+        set_config('ai_paused', 1, 'quiz_aigrader');
+        $html = $this->render();
+        $this->assertStringContainsString(get_string('notice_aipaused', 'quiz_aigrader'), $html);
+        $this->assertStringNotContainsString('aigdismiss=aipaused', $html);
+
+        set_config('ai_paused', 0, 'quiz_aigrader');
+        $this->assertStringNotContainsString(
+            get_string('notice_aipaused', 'quiz_aigrader'),
+            $this->render()
+        );
+    }
+
+    /**
+     * The pause actually stops a suggestion being requested, not just the notice appearing.
+     * A compliance control that only changes the wording would be worse than none.
+     */
+    public function test_pause_blocks_the_suggest_action(): void {
+        set_config('ai_paused', 1, 'quiz_aigrader');
+        $this->assertTrue((bool)get_config('quiz_aigrader', 'ai_paused'));
+
+        // ajax.php exits on the paused branch before any credit is spent or row written.
+        $src = file_get_contents(__DIR__ . '/../ajax.php');
+        $suggest = strpos($src, 'if ($action === \'suggest\') {');
+        $pause = strpos($src, "get_config('quiz_aigrader', 'ai_paused')");
+        $fetch = strpos($src, "/api/grade-essay");
+        $this->assertNotFalse($suggest);
+        $this->assertNotFalse($pause);
+        $this->assertNotFalse($fetch);
+        $this->assertGreaterThan($suggest, $pause, 'the pause is checked inside the suggest action');
+        $this->assertLessThan($fetch, $pause, 'the pause is checked before the grading service is called');
+    }
+
+    /**
+     * Pausing is off unless a site turns it on, so upgrading changes nothing.
+     */
+    public function test_pause_is_off_by_default(): void {
+        unset_config('ai_paused', 'quiz_aigrader');
+        $this->assertStringNotContainsString(
+            get_string('notice_aipaused', 'quiz_aigrader'),
+            $this->render()
+        );
+    }
+
+    /**
      * With confirmation off, the panel is the plain check it was.
      */
     public function test_criteria_check_without_confirmation(): void {
@@ -414,6 +584,10 @@ final class report_render_test extends \advanced_testcase {
      * cannot confirm, while still being able to mark.
      */
     public function test_non_editing_teacher_cannot_confirm(): void {
+        // From 5.0.7 requiring confirmation is off unless a site turns it on, so a test
+        // about the confirmation flow says so rather than relying on the default.
+        set_config('criteria_confirmation', 1, 'quiz_aigrader');
+
         $dg = $this->getDataGenerator();
         $tutor = $dg->create_user();
         $dg->enrol_user($tutor->id, $this->course->id, 'teacher');

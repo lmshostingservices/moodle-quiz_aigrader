@@ -31,12 +31,17 @@
 
 defined('MOODLE_INTERNAL') || die();
 
-if ($hassiteconfig) {
+// The grading statistics are registered for anyone the site has given
+// quiz/aigrader:viewgraderreport, not only for whoever administers the server. In an RTO
+// the person accountable for assessment validity is rarely the Moodle sysadmin, and they
+// are the one who needs to see how often a person changed what the AI suggested
+// (EU AI Act Arts 14 and 26). Site admins keep access through the manager archetype.
+if ($ADMIN->fulltree || has_capability('quiz/aigrader:viewgraderreport', context_system::instance())) {
     $ADMIN->add('reports', new admin_externalpage(
         'quiz_aigrader_activity_report',
         get_string('grader_report', 'quiz_aigrader'),
         new moodle_url('/mod/quiz/report/aigrader/grader_report.php'),
-        'moodle/site:config'
+        'quiz/aigrader:viewgraderreport'
     ));
 }
 
@@ -182,19 +187,58 @@ if ($ADMIN->fulltree) {
     // How many criteria a question should have, and what happens to a question that has
     // none. The range drives the advice shown to assessors and bounds any criteria the
     // grading service derives; it never trims or merges criteria an assessor wrote.
+    // Responsible AI (EU AI Act). Grouped so a deployer can find the controls their own
+    // duties depend on, rather than hunting through the grading settings.
+    $settingspage->add(new admin_setting_heading(
+        'quiz_aigrader/responsibleai_heading',
+        get_string('responsibleai_heading', 'quiz_aigrader'),
+        get_string('responsibleai_heading_desc', 'quiz_aigrader')
+    ));
+
+    // Art 15 and 26: the grading rules live in the service, so a site that must be able to
+    // show how a cohort was marked needs to hold one version of them rather than take
+    // whatever is current. Empty means the service chooses, which is how every site behaves
+    // today, so this changes nothing until a site sets it.
+    $settingspage->add(new admin_setting_configtext(
+        'quiz_aigrader/promptversion',
+        get_string('promptversion', 'quiz_aigrader'),
+        get_string('promptversion_desc', 'quiz_aigrader'),
+        '',
+        PARAM_ALPHANUMEXT,
+        30
+    ));
+
+    // Art 26(5): a deployer must be able to stop using the AI and keep assessing by hand.
+    // Off by default, so turning the setting on is the only thing that changes anything.
+    $settingspage->add(new admin_setting_configcheckbox(
+        'quiz_aigrader/ai_paused',
+        get_string('ai_paused', 'quiz_aigrader'),
+        get_string('ai_paused_desc', 'quiz_aigrader'),
+        0
+    ));
+
     $settingspage->add(new admin_setting_heading(
         'quiz_aigrader/criteria_heading_settings',
         get_string('criteria_settings_heading', 'quiz_aigrader'),
         get_string('criteria_settings_heading_desc', 'quiz_aigrader')
     ));
 
-    // Only criteria a person confirmed drive the per-criterion breakdown. On by default:
-    // reading criteria out of free text can never be certain for every way they are written.
+    // Whether an unconfirmed question is held back from per-criterion marking.
+    //
+    // Off by default. A site that has been marking with the guidance its question authors
+    // wrote goes on doing exactly that, and confirming a question improves it rather than
+    // being the price of it. Turning this on is how a site requires a person behind every
+    // criterion that reaches a mark; unconfirmed questions then get one overall mark.
+    //
+    // This defaulted to on in 5.0.4 to 5.0.6, where an unset value also counted as on, so
+    // every question on a site that upgraded stopped marking per criterion until an
+    // assessor confirmed it. Sites that deliberately switched it on in that window have a
+    // stored 1 and keep it; sites that never touched it get the old behaviour back.
     $settingspage->add(new admin_setting_configcheckbox(
         'quiz_aigrader/criteria_confirmation',
         get_string('criteria_confirmation', 'quiz_aigrader'),
         get_string('criteria_confirmation_desc', 'quiz_aigrader'),
-        1
+        0
     ));
 
     $settingspage->add(new admin_setting_configselect(

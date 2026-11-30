@@ -25,7 +25,10 @@ use quiz_aigrader\local\criteria;
  * how criteria are to be read and without sight of the code that reads them, so they test
  * the behaviour rather than restate the implementation. fixtures/criteria_layouts.json holds the
  * layouts an independent review used to try to break the reader, and fixtures/criteria_review.json
- * those a second review wrote against the certainty contract. Each names what it represents.
+ * those a second review wrote against the certainty contract. fixtures/criteria_plaintext.json
+ * holds rubrics typed as plain lines rather than markup, which is what a list pasted into a
+ * field without the editor becomes: a whole family none of the other three covered, and the
+ * family a readable rubric was being mistaken for free text in. Each names what it represents.
  *
  * @package    quiz_aigrader
  * @copyright  2026 LMS Hosting Services
@@ -43,7 +46,8 @@ final class criteria_corpus_test extends \advanced_testcase {
      * and never as a guessed set of criteria.
      */
     public function test_corpus(): void {
-        foreach (['criteria_corpus.json', 'criteria_layouts.json', 'criteria_review.json'] as $file) {
+        foreach (['criteria_corpus.json', 'criteria_layouts.json', 'criteria_review.json',
+            'criteria_plaintext.json'] as $file) {
             $cases = json_decode(file_get_contents(__DIR__ . '/fixtures/' . $file), true);
             $this->assertNotEmpty($cases, $file);
 
