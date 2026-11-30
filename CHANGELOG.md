@@ -15,6 +15,12 @@ The rest of what Moodle's plugin CI asks for. Nothing here changes how anything 
   own Grunt keeps the modern syntax its supported browsers understand. Every built file in
   this release comes from Moodle's own Grunt and has been checked, byte for byte, against
   what the CI produces. The modules are a little smaller as a result.
+- **The tests declare what they cover on every supported Moodle.** Each test class carries
+  both the `@covers` line in its docblock and PHPUnit 10's `#[CoversClass]` attribute, and
+  the attribute sat between the docblock and the class. On Moodle 5.0 and up that is read
+  correctly; on 4.4 and 4.5, where attributes are not consulted, it hid the docblock from the
+  checker entirely and every test method was reported as declaring no coverage. The attribute
+  now sits above the docblock, which both versions read. Nothing about the tests changed.
 - **The AMD modules pass Moodle's ESLint with nothing left over.** The CI runs it with
   `--max-lint-warnings 0`, so a warning fails the build exactly as an error does. There were
   eighty-eight, almost all of them introduced by 5.1.1's rewrite, and they are why no release
@@ -52,6 +58,13 @@ Run them with the flags the workflow uses, too. It runs `phpcs --max-warnings 0`
 `phpdoc --max-warnings 0`, `grunt --max-lint-warnings 0` and `phpunit --fail-on-warning`. A
 local run that reports "0 errors" and some warnings is a red build, which is how four
 releases in a row were tagged, announced, and quietly produced no package at all.
+
+Set `moodleBranch` when you run the checker, and run it once per supported branch. Several
+sniffs do nothing at all without it, and some behave differently per version: the one that
+caught the test annotations above is off below Moodle 5.0 and on above it. Check that your
+own moodle-cs actually contains the sniffs the CI runs, too - the build used here leaves the
+whole `moodle.PHPUnit` group out of the standard, so those sniffs stay silent unless the
+ruleset names them.
 
 And build the AMD modules with Moodle's own Grunt, from inside the Moodle tree - never with
 anything that merely imitates it. A stand-in built here for a long time, and it was wrong:
