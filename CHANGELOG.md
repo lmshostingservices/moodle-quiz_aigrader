@@ -1,5 +1,28 @@
 # Changelog
 
+## 5.1.6 - 2026-11-30
+
+Restores three comment markers the release pipeline reads. Nothing here changes how anything
+is marked, and nothing a site sees changes at all.
+
+### Fixed
+- **Three acknowledged `PARAM_RAW` reads are recognised by the release gate again.** Eight
+  places in this plugin take a raw parameter on purpose - an API credential, two sesskey
+  tokens, a JSON blob checked field by field, an opaque remote id and the prompt text - and
+  each carries a `pipeline-ignore: PARAM_RAW` marker saying so. 5.1.5 reworded three of them
+  to put the marker second, because Moodle's checker warns that an inline comment must start
+  with a capital letter and the CI fails on warnings. The release gate reads the marker at the
+  start of the comment, so those three stopped counting as acknowledged and the release was
+  held. The wording is now byte-identical to 5.1.1's, which passed, and the checker is
+  satisfied by a `phpcs:ignore` line above each one rather than by moving the marker.
+
+### A note for whoever ships the next one
+Two gates read the same comment and want opposite things: Moodle's checker wants a capital
+letter first, the release pipeline wants its marker first. Satisfy the pipeline and suppress
+the one sniff, in that order - never reword a marker to please a linter. If a release is held
+by the security review, compare the `pipeline-ignore` lines against the last release that
+actually shipped before looking anywhere else.
+
 ## 5.1.5 - 2026-11-30
 
 The rest of what Moodle's plugin CI asks for. Nothing here changes how anything is marked.

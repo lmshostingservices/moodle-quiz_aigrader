@@ -616,7 +616,8 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
             'aigclearfilter' => optional_param('aigclearfilter', 0, PARAM_INT),
             'datefrom' => optional_param('datefrom', '', PARAM_TEXT),
             'dateto' => optional_param('dateto', '', PARAM_TEXT),
-            'sesskey' => optional_param('sesskey', '', PARAM_RAW), // Sesskey token; pipeline-ignore: PARAM_RAW.
+            // phpcs:ignore moodle.Commenting.InlineComment.NotCapital -- the release gate reads a leading marker.
+            'sesskey' => optional_param('sesskey', '', PARAM_RAW), // pipeline-ignore: PARAM_RAW - sesskey token.
         ];
     }
 
