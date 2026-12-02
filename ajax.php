@@ -653,13 +653,13 @@ try {
                 exit;
             }
 
-            // Language: prefer the explicit parameter, fall back to the user's Moodle language.
-            $language = optional_param('language', '', PARAM_ALPHANUMEXT);
-            if (empty($language)) {
-                // Auto-detect from the Moodle user's current language setting and convert
-                // Moodle language codes to the standard format (e.g. 'en_au' -> 'en-AU').
-                $language = str_replace('_', '-', current_language());
-            }
+            // Language: what the quiz asked for, else the site default, else - where the site
+            // follows the learner - the learner's own language. This used current_language(),
+            // the assessor's interface language, and never read the site default at all.
+            $language = \quiz_aigrader\local\language::resolve(
+                optional_param('language', '', PARAM_ALPHANUMEXT),
+                $attemptrec ? (int)$attemptrec->userid : 0
+            );
 
             // Whether this is a re-grade, and so free, is decided by the server.
             //
@@ -2280,7 +2280,10 @@ try {
     if ($action === 'getsettings') {
         $quiz = $DB->get_record('quiz', ['id' => $cm->instance], '*', MUST_EXIST);
 
-        $defaultsettings = ['extraInstructions' => '', 'feedbackLanguage' => 'en'];
+        $defaultsettings = [
+            'extraInstructions' => '',
+            'feedbackLanguage' => \quiz_aigrader\local\language::quiz_default(),
+        ];
 
         if (!$siteid || !$apikey) {
             echo json_encode([
@@ -2315,7 +2318,7 @@ try {
                 $settings['extraInstructions'] = '';
             }
             if (!isset($settings['feedbackLanguage'])) {
-                $settings['feedbackLanguage'] = 'en';
+                $settings['feedbackLanguage'] = \quiz_aigrader\local\language::quiz_default();
             }
             echo json_encode([
                 'ok' => true,
@@ -2345,7 +2348,11 @@ try {
         // phpcs:ignore moodle.Commenting.InlineComment.NotCapital
         $extrainstructions = optional_param('extraInstructions', '', PARAM_RAW); // pipeline-ignore: PARAM_RAW - AI prompt text.
 
-        $feedbacklanguage = optional_param('feedbackLanguage', 'en', PARAM_ALPHANUMEXT);
+        $feedbacklanguage = optional_param(
+            'feedbackLanguage',
+            \quiz_aigrader\local\language::quiz_default(),
+            PARAM_ALPHANUMEXT
+        );
 
         if (!$siteid || !$apikey) {
             echo json_encode(['ok' => false, 'message' => get_string('notconfigured', 'quiz_aigrader')]);

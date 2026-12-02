@@ -99,10 +99,10 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
         // so it must not be requested here as well.
 
         // Load JS. Note: config must be wrapped in an array to pass it as a single object.
-        // Get the user's current Moodle language for multilingual AI feedback.
-        $userlang = current_language();
-        // Convert 'en_au' to 'en-AU'.
-        $userlang = str_replace('_', '-', $userlang);
+        // The language a quiz with nothing chosen starts from: the site default, or '' when
+        // the site follows each learner, in which case the server resolves it per response.
+        // This used to be the assessor's own interface language.
+        $userlang = \quiz_aigrader\local\language::quiz_default();
 
         $minreviewtime = (int) get_config('quiz_aigrader', 'min_review_time');
 
@@ -122,6 +122,7 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
                 'sesskey' => sesskey(),
                 'ajaxurl' => $CFG->wwwroot . '/mod/quiz/report/aigrader/ajax.php',
                 'language' => $userlang,
+                'defaultLanguage' => $userlang,
                 'minReviewTime' => $minreviewtime,
                 'fullMarksFeedback' => $fullmarksfeedback,
                 // Diagnostic logging is off unless the site is in developer debug mode.
@@ -248,7 +249,15 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
      * @return void
      */
     private function render_document_section($quiz) {
-        echo html_writer::start_div('aigrader-documents', ['id' => 'aigrader-documents']);
+        // With uploads turned off the panel offers nothing that the server would refuse:
+        // guides already attached are still listed, and the browser hides the panel
+        // outright when there are none.
+        $uploads = (bool)get_config('quiz_aigrader', 'allow_reference_documents');
+
+        echo html_writer::start_div('aigrader-documents', [
+            'id' => 'aigrader-documents',
+            'data-uploads' => $uploads ? '1' : '0',
+        ]);
 
         echo html_writer::start_div('aigrader-documents-header');
         echo html_writer::tag(
@@ -280,33 +289,35 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
 
         echo html_writer::tag(
             'p',
-            get_string('reference_documents_help', 'quiz_aigrader'),
+            get_string($uploads ? 'reference_documents_help' : 'reference_documents_help_readonly', 'quiz_aigrader'),
             ['class' => 'aigrader-documents-help']
         );
 
         // Upload form.
-        echo html_writer::start_div('aigrader-upload-form');
-        echo html_writer::empty_tag('input', [
-            'type' => 'file',
-            'id' => 'aigrader-doc-input',
-            'accept' => '.pdf,.docx,.txt,application/pdf,'
-                . 'application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain',
-            'class' => 'aigrader-file-input',
-        ]);
-        echo html_writer::tag(
-            'label',
-            '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" stroke="currentColor"'
-            . ' stroke-width="2" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>'
-            . '<polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg> '
-            . get_string('upload_document', 'quiz_aigrader'),
-            ['for' => 'aigrader-doc-input', 'class' => 'aigrader-upload-btn']
-        );
-        echo html_writer::tag(
-            'span',
-            get_string('upload_formats', 'quiz_aigrader'),
-            ['class' => 'aigrader-upload-hint']
-        );
-        echo html_writer::end_div();
+        if ($uploads) {
+            echo html_writer::start_div('aigrader-upload-form');
+            echo html_writer::empty_tag('input', [
+                'type' => 'file',
+                'id' => 'aigrader-doc-input',
+                'accept' => '.pdf,.docx,.txt,application/pdf,'
+                    . 'application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain',
+                'class' => 'aigrader-file-input',
+            ]);
+            echo html_writer::tag(
+                'label',
+                '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" stroke="currentColor"'
+                . ' stroke-width="2" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>'
+                . '<polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg> '
+                . get_string('upload_document', 'quiz_aigrader'),
+                ['for' => 'aigrader-doc-input', 'class' => 'aigrader-upload-btn']
+            );
+            echo html_writer::tag(
+                'span',
+                get_string('upload_formats', 'quiz_aigrader'),
+                ['class' => 'aigrader-upload-hint']
+            );
+            echo html_writer::end_div();
+        }
 
         // Document list.
         echo html_writer::start_div('aigrader-documents-list', ['id' => 'aigrader-documents-list']);
@@ -412,6 +423,11 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
         // MDS Select: the component styles its field through the whole anatomy, so the
         // label, wrapper and chevron are rendered with it rather than the field alone.
         $languageoptions = [];
+        // Where the site writes each learner's feedback in their own language, a quiz with
+        // nothing chosen follows that, and the dropdown says so rather than showing English.
+        if (\quiz_aigrader\local\language::quiz_default() === '') {
+            $languageoptions[''] = get_string('language_learner', 'quiz_aigrader');
+        }
         foreach ($languages as $code => $lang) {
             // The language name only: flag emoji read as dated and render inconsistently.
             $languageoptions[$code] = $lang['name'];
@@ -420,7 +436,7 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
             'aigrader-feedback-language',
             get_string('feedback_language', 'quiz_aigrader'),
             $languageoptions,
-            '',
+            \quiz_aigrader\local\language::quiz_default(),
             ['class' => 'aigrader-language-select']
         );
         echo html_writer::end_div();

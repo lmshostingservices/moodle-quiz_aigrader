@@ -1,5 +1,29 @@
 # Changelog
 
+## 5.1.7 - 2026-12-02
+
+Two site settings now do what they say. Follows 5.1.6. Nothing about how an answer is marked
+changes, and a site that has never touched either setting needs to do nothing.
+
+### Fixed
+- **Default feedback language is now used.** The setting was saved and never read. A quiz with
+  no language of its own wrote feedback in the *assessor's* Moodle interface language, so two
+  assessors marking one cohort could send feedback in two languages. There is now one rule:
+  the language the quiz chose; else the site default; and where the site default is
+  *Learner's preferred language* (the default), each learner's own Moodle language, looked up
+  from their profile, never the assessor's. On a quiz with nothing chosen, the grading
+  screen's language list now reads *Learner's preferred language* instead of showing English.
+- **Turning off reference documents now removes the upload.** The setting only refused the
+  upload on the server, after the screen had offered it. With it off, the upload control and
+  its hint are gone and the help text says why. Guides already attached to a quiz are still
+  listed and still used; a quiz with none no longer shows the panel at all. With the setting
+  on, nothing changes.
+
+### What a site should check
+- If your site default is *Learner's preferred language*, feedback for a quiz with no language
+  of its own now follows each learner's profile language. Quizzes that already chose a
+  language are unchanged.
+
 ## 5.1.6 - 2026-11-30
 
 Restores three comment markers the release pipeline reads. Nothing here changes how anything

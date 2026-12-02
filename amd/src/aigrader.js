@@ -2095,9 +2095,16 @@ define(['jquery', 'core/str', 'core/notification', 'core/log'], function($, Str,
             log('Documents response:', resp);
 
             if (!resp.ok || !resp.documents || resp.documents.length === 0) {
+                // With uploads turned off and nothing attached, the panel has nothing to
+                // show and nothing to offer, so it goes.
+                if (String($('#aigrader-documents').data('uploads')) === '0') {
+                    $('#aigrader-documents').prop('hidden', true);
+                    return;
+                }
                 $list.html('<div class="aigrader-no-documents">' + strings.no_documents + '</div>');
                 return;
             }
+            $('#aigrader-documents').prop('hidden', false);
 
             let html = '';
             resp.documents.forEach(doc => {
@@ -2246,13 +2253,20 @@ define(['jquery', 'core/str', 'core/notification', 'core/log'], function($, Str,
 
             if (resp.ok && resp.settings) {
                 $('#aigrader-extra-instructions').val(resp.settings.extraInstructions || '');
-                const savedLanguage = resp.settings.feedbackLanguage || 'en';
-                // Use native JavaScript to set dropdown value (more reliable)
+                // An empty language means the quiz has none of its own: the server then uses
+                // the site default, or each learner's language where the site says so.
+                let savedLanguage = resp.settings.feedbackLanguage || '';
                 const langSelect = document.getElementById('aigrader-feedback-language');
                 if (langSelect) {
                     langSelect.value = savedLanguage;
+                    if (langSelect.value !== savedLanguage) {
+                        // Not offered here (e.g. saved as "follow the learner" before the site
+                        // default changed): show and use the site's starting value instead.
+                        savedLanguage = config.defaultLanguage || '';
+                        langSelect.value = savedLanguage;
+                    }
                 }
-                // CRITICAL: Update config.language so grading uses the saved language
+                // Grading sends this, so it must match what the dropdown shows.
                 config.language = savedLanguage;
                 log('Language set from saved settings:', config.language);
             }
@@ -2272,7 +2286,7 @@ define(['jquery', 'core/str', 'core/notification', 'core/log'], function($, Str,
         const instructions = $('#aigrader-extra-instructions').val();
         // Use native JavaScript to get dropdown value (more reliable than jQuery for selects)
         const langSelect = document.getElementById('aigrader-feedback-language');
-        const feedbackLanguage = langSelect ? langSelect.value : (config.language || 'en');
+        const feedbackLanguage = langSelect ? langSelect.value : (config.language || '');
         const $btn = $('#aigrader-save-instructions');
         const $status = $('#aigrader-instructions-status');
 
@@ -2708,7 +2722,7 @@ define(['jquery', 'core/str', 'core/notification', 'core/log'], function($, Str,
         // Language dropdown change handler - update config.language immediately (using native JS)
         $(document).on('change', '#aigrader-feedback-language', function() {
             const langSelect = document.getElementById('aigrader-feedback-language');
-            config.language = langSelect ? langSelect.value : 'en';
+            config.language = langSelect ? langSelect.value : '';
             log('Language changed to:', config.language);
         });
 
