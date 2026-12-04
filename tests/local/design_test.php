@@ -47,13 +47,16 @@ final class design_test extends \advanced_testcase {
     }
 
     /**
-     * The stylesheet scopes the MDS tokens to the fallback class and never to the page.
+     * The stylesheet scopes the MDS tokens to the plugin's own containers and never to the page.
+     *
+     * From 5.3.0 (built on 5.1.8) the tokens are scoped to the plugin's containers on every
+     * Moodle version, so they no longer depend on the fallback class.
      */
     public function test_stylesheet_scopes_the_tokens(): void {
         global $CFG;
         $css = file_get_contents($CFG->dirroot . '/mod/quiz/report/aigrader/styles.css');
-        $this->assertStringContainsString('.' . design::FALLBACK_CLASS . " {\n    --mds-", $css);
-        $this->assertStringNotContainsString(':root', $css);
+        $this->assertMatchesRegularExpression('/\.aigrader-report-container \{\n    --mds-/', $css);
+        $this->assertDoesNotMatchRegularExpression('/^\s*:root\b/m', $css);
         $this->assertDoesNotMatchRegularExpression('/^\s*(html|body)\b/m', $css);
     }
 

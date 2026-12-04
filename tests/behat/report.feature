@@ -53,7 +53,7 @@ Feature: Assessors see the essays they may mark in the AI Essay Grader
     Then I should see "AI Essay Grader"
     And I should see "Priya Sharma" in the ".aigrader-queue" "css_element"
     And I should see "Grace Nguyen" in the ".aigrader-queue" "css_element"
-    And I should see "Q1" in the ".aigrader-queue" "css_element"
+    And I should see "Consultation means sharing information with the workers." in the ".aigrader-queue" "css_element"
     And I should see "Marking criteria check"
 
   Scenario: An assessor under separate groups sees only their own group

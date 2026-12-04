@@ -473,7 +473,7 @@ try {
 
         // A site can pause every AI suggestion at once (EU AI Act, Article 26(5)). Marking by
         // hand and approving what is already on screen carry on.
-        if (\quiz_aigrader\local\transparency::paused()) {
+        if (get_config('quiz_aigrader', 'ai_paused')) {
             echo json_encode([
                 'ok' => false,
                 'message' => get_string('error_aipaused', 'quiz_aigrader'),

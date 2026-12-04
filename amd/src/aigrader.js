@@ -1400,9 +1400,6 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification', 'core/log'],
             // feedback is written in, not the assessor's interface language.
             language: $('#aigrader-feedback-language').val() || config.language || ''
         }, null, 'json')
-        // Over the complexity limit, and on the marking path, so it is left exactly as it is
-        // in a release whose point is to pass CI without changing how anything is marked.
-        // eslint-disable-next-line complexity -- tracked; to be split in its own release.
         .done(resp => {
             log('GRADE response:', resp);
 
