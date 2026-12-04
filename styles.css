@@ -575,13 +575,36 @@
     font-family: var(--mds-font-family-base);
     font-weight: var(--mds-font-weight-regular);
     font-size: var(--mds-font-size-paragraph-default);
-    line-height: var(--mds-line-height-paragraph-xs);
+    /* A 16px glyph needs a line box of at least 16px. The xs token is 12px, which puts the
+       text's own box OUTSIDE its line: the declared 8px of vertical padding renders as about
+       4.5px, descenders touch the edge, and the button reads as cramped. Worse, height then
+       comes from whatever child happens to be tallest, so the same button class measured 28px
+       with text and 36px with a badge in it - two buttons side by side, 8px apart in height.
+       Height comes from the control, never from its contents. */
+    line-height: var(--mds-line-height-paragraph-default);
     letter-spacing: var(--mds-letter-spacing-default);
 
     /* Keep icon/text spacing consistent with icon variants from the design matrix. */
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: var(--mds-spacing-xs);
+}
+
+/**
+  * One height per size, so a row of controls lines up whatever is inside each one. These are
+  * floors, not fixed heights: a button that wraps to two lines still grows.
+  */
+.aigrader-container .mds-btn.btn {
+    min-block-size: var(--ag-control-h);
+}
+
+.aigrader-container .mds-btn.btn.mds-btn--size-sm {
+    min-block-size: var(--ag-control-h-sm);
+}
+
+.aigrader-container .mds-btn.btn.mds-btn--size-lg {
+    min-block-size: var(--ag-control-h-lg);
 }
 
 /* Icon-only sizing in Figma is not derived from text button size classes. */
@@ -821,6 +844,8 @@
     border-radius: var(--mds-border-radius-sm);
     font-weight: var(--mds-font-weight-medium);
     font-size: var(--mds-font-size-paragraph-small);
+    /* 14px text wants a 14px line box; the small token (17.4px) is the nearest that clears it. */
+    line-height: var(--mds-line-height-paragraph-small);
 }
 
 .aigrader-container .mds-btn.mds-btn--size-md {
@@ -884,15 +909,23 @@
     /* Holds its own intrinsic height regardless of taller flex siblings —
      without this, a parent flex container's default align-items: stretch
      would stretch the badge to match the tallest sibling in the row. */
-    align-self: flex-start;
+    /* `center`, not `flex-start`: flex-start also overrides the parent's align-items: center,
+     which pushed every badge above the centre line of the control beside it. Not stretching and
+     not centring are two different instructions, and only one of them was wanted. */
+    align-self: center;
     gap: 0;
-    padding: var(--mds-spacing-xxs) var(--mds-spacing-xs);
+    /* A touch wider than stock MDS: 8px sides make a one-word status look pinched against its
+       own label. 12px is the next step on the same scale - Moodle's rhythm, not its tightest
+       setting. */
+    padding: var(--mds-spacing-xxs) var(--mds-spacing-sm);
     border-radius: var(--mds-border-radius-sm);
 
     font-family: var(--mds-font-family-base);
     font-weight: var(--mds-font-weight-medium);
     font-size: var(--mds-font-size-paragraph-small);
-    line-height: var(--mds-line-height-paragraph-xs);
+    /* 14px text in a 12px line box: measured, the ink touches the top edge of the pill and the
+       declared 4px of padding renders as 0px above the glyphs. */
+    line-height: var(--mds-line-height-paragraph-small);
     letter-spacing: var(--mds-letter-spacing-default);
     white-space: nowrap;
     vertical-align: baseline;
@@ -3099,6 +3132,14 @@
     --ag-purple: var(--mds-color-purple-500);
     --ag-teal: var(--mds-color-cyan-500);
 
+    /* The three control heights, used by every button, field and select so a row of mixed
+       controls lines up. 42px is the field wrapper's own height, which is what everything in a
+       filter or action row has to match. Before this, one screen rendered controls at 16, 20,
+       22, 28, 36 and 42 pixels. */
+    --ag-control-h-sm: 2rem;
+    --ag-control-h: 2.625rem;
+    --ag-control-h-lg: 3rem;
+
     --ag-radius: var(--mds-border-radius-md);
     --ag-radius-lg: var(--mds-border-radius-lg);
     --ag-radius-pill: var(--mds-border-radius-pill);
@@ -3296,13 +3337,21 @@
     opacity: 1;
 }
 
+/*
+ * A <label> acting as a button. It never went through the button component, so it carried its
+ * own numbers - 7px gap, 8px/14px padding, 13px type - and rendered 37.5px tall beside controls
+ * that are 42px.
+ */
 .aigrader-container .aigrader-upload-btn {
     display: inline-flex;
     align-items: center;
-    gap: 7px;
-    padding: 8px 14px;
-    font-size: 0.8125rem;
-    font-weight: 600;
+    justify-content: center;
+    gap: var(--mds-spacing-xs);
+    min-block-size: var(--ag-control-h);
+    padding: var(--mds-spacing-xs) var(--mds-spacing-sm);
+    font-size: var(--mds-font-size-paragraph-small);
+    font-weight: var(--mds-font-weight-medium);
+    line-height: var(--mds-line-height-paragraph-default);
     color: var(--ag-blue);
     cursor: pointer;
     background: var(--ag-surface);
@@ -3324,7 +3373,7 @@
 .aigrader-container .aigrader-help-text,
 .aigrader-container .aigrader-section-help,
 .aigrader-container .aigrader-documents-help {
-    margin: 6px 0 0;
+    margin: var(--mds-spacing-xs) 0 0;
     font-size: 0.75rem;
     line-height: 1.5;
     color: var(--ag-ink-3);
@@ -3393,17 +3442,6 @@
     position: relative;
     flex: 1 1 260px;
     min-width: 0;
-}
-
-.aigrader-container .aigrader-search-icon {
-    position: absolute;
-    top: 50%;
-    left: 11px;
-    width: 15px;
-    height: 15px;
-    color: var(--ag-ink-3);
-    pointer-events: none;
-    transform: translateY(-50%);
 }
 
 .aigrader-container .aigrader-filter-row,
@@ -5565,21 +5603,22 @@
     min-width: 0;
 }
 
+/*
+ * The icon is a flex child of the MDS field wrapper, not something floated on top of it.
+ * Absolutely positioning it needed the input to reserve room with padding-left - and that
+ * padding never applied, because MDS's own `.mds-input-field[class] { padding: xs 0 }` reset
+ * out-specifies a plugin class. The placeholder then started underneath the icon.
+ */
 .aigrader-container .aigrader-search-icon {
-    position: absolute;
-    top: 50%;
-    left: var(--mds-spacing-sm);
-    z-index: 1;
+    flex: 0 0 auto;
     width: 15px;
     height: 15px;
     color: var(--mds-text-muted);
     pointer-events: none;
-    transform: translateY(-50%);
 }
 
 .aigrader-container .aigrader-search-input {
     width: 100%;
-    padding-left: var(--mds-spacing-xl);
 }
 
 /* Criteria editor: the two fields are MDS Inputs, so the component draws them. The line
@@ -5676,4 +5715,91 @@
 
 .aigrader-container .aigrader-tip-bubble {
     position: fixed;
+}
+
+/* ---------------------------------------------------------------------------
+ * A label row that holds nothing visible holds no height
+ * ------------------------------------------------------------------------ */
+
+/*
+ * The queue's search box labels itself for screen readers with `.accesshide`, which takes the
+ * words off the screen but leaves the row they sit in 16px tall, plus the stack's gap. The field
+ * then sits 10px below the centre of the row it shares with the buttons.
+ *
+ * The label stays exactly where it is - still in the DOM, still referenced by `for`, still read
+ * out. Only the row collapses, and only when every child in it is hidden from sight.
+ */
+.aigrader-container .mds-input .mds-input-label-row:not(:has(> :not(.accesshide, .sr-only, .visually-hidden))) {
+    display: none;
+}
+
+/* ---------------------------------------------------------------------------
+ * Spacing: the 4/8 scale, everywhere
+ * ------------------------------------------------------------------------ */
+
+/*
+ * Gaps written as raw numbers drifted off the scale - 6px here, 10px there, 14px somewhere else
+ * - and the page reads as slightly untidy without anyone being able to point at why. These are
+ * the ones a generic gap check found off the scale, set back onto it.
+ */
+
+/* The upload button and the file-types hint beside it had NO gap: the hint began at the exact
+   pixel the button ended. */
+.aigrader-container .aigrader-upload-form {
+    display: flex;
+    align-items: center;
+    gap: var(--mds-spacing-md);
+    flex-wrap: wrap;
+}
+
+.aigrader-container .aigrader-upload-hint {
+    margin: 0;
+}
+
+/* Breathing room above the upload row and below it, where the uploaded files begin. */
+.aigrader-container .aigrader-documents-content > .aigrader-upload-form {
+    margin-block: var(--mds-spacing-md) var(--mds-spacing-lg);
+}
+
+/* A section header and the content under it. */
+.aigrader-container .aigrader-documents,
+.aigrader-container .aigrader-section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--mds-spacing-xs);
+}
+
+/* The statistics block: filters, summary and table, evenly spaced. */
+.aigrader-container .aigrader-stats-content {
+    display: flex;
+    flex-direction: column;
+    gap: var(--mds-spacing-md);
+}
+
+/* A statistic's label and its number. */
+.aigrader-container .aigrader-stat-card {
+    display: flex;
+    flex-direction: column;
+    gap: var(--mds-spacing-xs);
+}
+
+/* The product name, its title and subtitle. */
+.aigrader-container .aigrader-brand {
+    gap: var(--mds-spacing-sm);
+}
+
+/* The instructions textarea and the buttons under it. */
+.aigrader-container .aigrader-instructions-form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--mds-spacing-sm);
+}
+
+/*
+ * "Feedback Language" sat hard against the control above it and the textarea below it, with no
+ * room on either side.
+ */
+.aigrader-container .aigrader-language-select,
+.aigrader-container .mds-select:has(.aigrader-language-select) {
+    margin-block: var(--mds-spacing-md);
 }

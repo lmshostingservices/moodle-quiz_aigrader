@@ -1,5 +1,44 @@
 # Changelog
 
+## 5.1.8
+
+A visual audit of every control on every screen. Nothing about marking, marks, settings or the
+gradebook changes; this release is what the screens look like.
+
+Controls were being measured at six different heights on a single screen - 16, 20, 22, 28, 36
+and 42 pixels - and sixteen of twenty control rows had their contents sitting at different
+heights within the row. Both are now one value each.
+
+### Why controls were different heights
+
+Buttons and badges used a line height shorter than their own font size: 14 or 16 pixel text in a
+12 pixel line box. The declared padding then rendered as about half of itself - on a status pill
+the text's ink touched the top edge - and the control's height came from whatever happened to be
+inside it. The same button class measured 28 pixels with text in it and 36 pixels with a count
+badge in it, side by side in one row.
+
+There is now one height per control size, declared once and used by every button, field and
+button-shaped label.
+
+### What else moved
+
+- **Status pills sat above the centre line** of the control beside them. The rule that stopped a
+  pill stretching to the tallest item in its row also cancelled the row's centring.
+- **Status pills were cramped.** They now carry a little more room around the label than stock
+  Moodle, on the same spacing scale.
+- **The queue's search icon overlapped its own placeholder text.** The icon was positioned on
+  top of the field and the field's compensating padding never applied. The icon is now laid out
+  as part of the field.
+- **The screen-reader label on the search box still reserved its row**, pushing the field ten
+  pixels below the buttons beside it. The label is unchanged and still read out; only the empty
+  row collapses.
+- **Two Apply buttons were a size smaller than the fields they sat beside**, in the date filter
+  and in the grading time statistics.
+- **The upload button was built outside the button component** and carried its own size; the
+  file-types hint beside it had no gap at all.
+- Spacing that had drifted off the four and eight pixel scale - six pixels here, ten there - is
+  back on it.
+
 ## 5.1.7 - 2026-12-02
 
 Two site settings now do what they say. Follows 5.1.6. Nothing about how an answer is marked

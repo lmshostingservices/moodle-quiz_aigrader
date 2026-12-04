@@ -551,7 +551,7 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
         echo html_writer::tag('button', get_string('apply_filters', 'quiz_aigrader'), [
             'id' => 'aigrader-stats-apply',
             'type' => 'button',
-            'class' => 'mds-btn btn btn-primary mds-btn--size-sm aigrader-btn aigrader-btn-sm aigrader-btn-primary',
+            'class' => 'mds-btn btn btn-primary mds-btn--size-md aigrader-btn aigrader-btn-primary',
         ]);
 
         echo html_writer::end_div();
@@ -873,7 +873,7 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
 
         echo html_writer::empty_tag('input', [
             'type' => 'submit',
-            'class' => 'mds-btn btn btn-secondary mds-btn--size-sm aigrader-date-filter-apply',
+            'class' => 'mds-btn btn btn-secondary mds-btn--size-md aigrader-date-filter-apply',
             'value' => get_string('filter_apply', 'quiz_aigrader'),
         ]);
 
