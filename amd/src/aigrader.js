@@ -26,11 +26,27 @@
  * @copyright  2026 LMS Hosting Services
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-define(['jquery', 'core/ajax', 'core/str', 'core/notification', 'core/log', 'core/toast'],
-    function($, Ajax, Str, Notification, Log, Toast) {
+define(['jquery', 'core/ajax', 'core/str', 'core/notification', 'core/log'],
+    function($, Ajax, Str, Notification, Log) {
 
     let config = {};
     let strings = {};
+
+    // Class lists for the buttons and badges built in the template literals below.
+    //
+    // They live here, rather than inline, because Moodle's line-length limit would
+    // otherwise force a class attribute to be wrapped across two lines, and a wrapped
+    // attribute puts the newline and its indentation into the rendered HTML. The
+    // browser forgives that in a class list, but it is still several hundred stray
+    // characters on every graded row, so the limit is met by naming the lists instead.
+    const BADGE_PILL = 'mds-badge mds-badge--pill';
+    const BADGE_PILL_SUBTLE = BADGE_PILL + ' mds-badge--subtle mds-badge--secondary';
+    const BTN_SM_OUTLINE = 'mds-btn btn btn-outline-secondary mds-btn--size-sm aigrader-btn'
+        + ' aigrader-btn-sm aigrader-btn-outline';
+    const BTN_SM_PRIMARY = 'mds-btn btn btn-primary mds-btn--size-sm aigrader-btn'
+        + ' aigrader-btn-sm aigrader-btn-primary';
+    const BTN_MD_PRIMARY = 'mds-btn btn btn-primary mds-btn--size-md aigrader-btn'
+        + ' aigrader-btn-primary';
 
     /**
      * Write a diagnostic line, if the site is in developer debug mode.
@@ -74,42 +90,68 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification', 'core/log', 'cor
     }
 
     /**
-     * Tell the grader what happened.
+     * Replace any current alert with a new one above the report.
      *
-     * Confirmations are Moodle toasts (core/toast): brief, announced, and gone by themselves.
-     * Problems are Moodle Design System alerts above the report, and stay until dismissed,
-     * because a message that vanishes while it is being read is not an accessible error.
-     *
-     * @param {String} type One of success, warning, error or info.
+     * @param {String} type One of success, warning, error or info; selects the icon and colour.
      * @param {String} title The heading, already translated.
      * @param {String} message The body, which may have come from the grading service.
      * @return {void}
      */
-    function showAlert(type, title, message) {
-        if (type === 'success' || type === 'info') {
-            Toast.add(message, {type: type, title: title});
-            return;
-        }
+    /**
+     * An MDS-shaped alert.
+     *
+     * @param {String} type    info, success, warning or error
+     * @param {String} title   what happened, never repeating the type in words
+     * @param {String} message the detail, escaped
+     * @param {Object} [opts]  {action: {url, label}} to make it actionable,
+     *                         {persist: true} to keep it until the page changes
+     */
+    function showAlert(type, title, message, opts) {
+        opts = opts || {};
         $('.aigrader-alert').remove();
-        const mdstype = type === 'error' ? 'danger' : 'warning';
-        const glyph = type === 'error' ? 'fa-circle-exclamation' : 'fa-triangle-exclamation';
+
+        const typeClass = 'aigrader-alert-' + type;
+
+        let icon = '';
+        if (type === 'error') {
+            icon = '<circle cx="12" cy="12" r="10"></circle>' +
+                   '<line x1="9" y1="9" x2="15" y2="15"></line>' +
+                   '<line x1="15" y1="9" x2="9" y2="15"></line>';
+        } else if (type === 'success') {
+            icon = '<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>' +
+                   '<polyline points="22 4 12 14.01 9 11.01"/>';
+        } else {
+            icon = '<circle cx="12" cy="12" r="10"></circle>' +
+                   '<line x1="12" y1="8" x2="12" y2="12"></line>' +
+                   '<line x1="12" y1="16" x2="12.01" y2="16"></line>';
+        }
+
         const html =
-            `<div class="aigrader-alert mds-alert alert mds-alert--${mdstype} alert-${mdstype}">
-                <span class="mds-alert-icon-wrap" aria-hidden="true"><span class="mds-alert-icon"
-                    ><i class="fa-solid ${glyph}"></i></span></span>
-                <div class="mds-alert-content">
-                    <div class="mds-alert-text" role="alert">
-                        <p class="mds-alert-title">${escapeHtml(title)}</p>
-                        <p class="mds-alert-message">${escapeHtml(message)}</p>
-                    </div>
-                </div>
-                <div class="mds-alert-dismiss">
-                    <button type="button" class="mds-alert-dismiss-button mds-close-button btn-close"
-                            aria-label="${escapeHtml(strings.dismiss)}"
-                            ><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+            `<div class="aigrader-alert ${typeClass} ag-flex-center ag-gap-md">
+                <svg class="aigrader-alert-icon ag-icon-md ag-icon-fixed" xmlns="http://www.w3.org/2000/svg"
+                     viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    ${icon}
+                </svg>
+                <div class="aigrader-alert-content">
+                    <p class="aigrader-alert-title">${escapeHtml(title)}</p>
+                    <p class="aigrader-alert-message">${escapeHtml(message)}</p>
+                    ${opts.action ? `<p class="aigrader-alert-action">` +
+                        `<a href="${escapeHtml(opts.action.url)}">` +
+                        `${escapeHtml(opts.action.label)}</a></p>` : ''}
                 </div>
             </div>`;
+
         $('.aigrader-header').after(html);
+
+        // A state the person has to act on stays until they do. Only transient messages
+        // time out, and 4 seconds is already short for anything worth reading.
+        if (!opts.persist) {
+            setTimeout(() => {
+                $('.aigrader-alert').fadeOut(300, function() {
+                    $(this).remove();
+                });
+            }, 6000);
+        }
     }
 
     /**
@@ -173,9 +215,24 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification', 'core/log', 'cor
             if (resp.ok) {
                 updateCredits(resp.credits, resp.isUnlimited, resp.byok);
                 $('#aigrader-credits-badge').show();
+            } else if (resp.error_code === 'NOT_CONFIGURED') {
+                // A site that has not been set up yet is not a failure, so it is not
+                // titled as one. MDS: an alert does not repeat its type in words.
+                $('#aigrader-credits-badge').hide();
+                showAlert(
+                    'warning',
+                    strings.setup_needed,
+                    resp.message || strings.error_fetching_credits,
+                    {
+                        persist: true,
+                        action: resp.setupurl
+                            ? {url: resp.setupurl, label: strings.setup_open} : null
+                    }
+                );
             } else {
                 $('#aigrader-credits-badge').hide();
-                showAlert('warning', strings.error, resp.message || strings.error_fetching_credits);
+                showAlert('warning', strings.error_fetching_credits_title, resp.message
+                    || strings.error_fetching_credits);
             }
         })
         .fail(() => {
@@ -756,14 +813,28 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification', 'core/log', 'cor
             const pct = Math.round((awarded / max) * 100);
             const step = criterionStep(max);
 
+            // What to improve. Shown straight away only where marks were lost; otherwise it
+            // is still carried, hidden, so it can be revealed if the mark is lowered here.
+            let improve = '';
+            if (c.improve) {
+                const hidden = awarded < max ? '' : ' hidden';
+                improve = `<p class="aigrader-crit-improve" id="critimp-${id}-${i}"${hidden}>`
+                    + `${escapeHtml(c.improve)}</p>`;
+            }
+
             return `<div class="aigrader-crit">
                 <div class="aigrader-crit-head">
                     <label class="aigrader-crit-label" for="crit-${id}-${i}">${escapeHtml(c.label)}</label>
                     <span class="aigrader-crit-score">
-                        <input type="number" class="aigrader-crit-input" id="crit-${id}-${i}"
-                            data-card="${id}" data-index="${i}"
-                            value="${formatMark(awarded)}" min="0" max="${formatMark(max)}"
-                            step="${step}" inputmode="decimal">
+                        <span class="mds-input aigrader-crit-inputwrap">
+                            <span class="mds-input-field-wrapper">
+                                <input type="number" class="mds-input-field aigrader-crit-input"
+                                    id="crit-${id}-${i}"
+                                    data-card="${id}" data-index="${i}"
+                                    value="${formatMark(awarded)}" min="0" max="${formatMark(max)}"
+                                    step="${step}" inputmode="decimal">
+                            </span>
+                        </span>
                         <span class="aigrader-crit-max">/ ${formatMark(max)}</span>
                     </span>
                 </div>
@@ -771,10 +842,7 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification', 'core/log', 'cor
                     <div class="aigrader-crit-fill" id="critbar-${id}-${i}" style="width: ${pct}%"></div>
                 </div>
                 ${c.comment ? `<p class="aigrader-crit-comment">${escapeHtml(c.comment)}</p>` : ''}
-                ${c.improve
-                    ? `<p class="aigrader-crit-improve" id="critimp-${id}-${i}"${awarded < max ? '' : ' hidden'}>`
-                        + `${escapeHtml(c.improve)}</p>`
-                    : ''}
+                ${improve}
             </div>`;
         }).join('');
 
@@ -1332,6 +1400,9 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification', 'core/log', 'cor
             // feedback is written in, not the assessor's interface language.
             language: $('#aigrader-feedback-language').val() || config.language || ''
         }, null, 'json')
+        // Over the complexity limit, and on the marking path, so it is left exactly as it is
+        // in a release whose point is to pass CI without changing how anything is marked.
+        // eslint-disable-next-line complexity -- tracked; to be split in its own release.
         .done(resp => {
             log('GRADE response:', resp);
 
@@ -1339,7 +1410,17 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification', 'core/log', 'cor
                 $btn.prop('disabled', false).text(strings.ai_grade);
                 // A question with no criteria on a site that marks only against written
                 // criteria: the row says so, so it is not mistaken for one still waiting.
-                setRowStatus(id, resp.error_code === 'NO_CRITERIA' ? 'manual' : 'pending');
+                // Both mean the assessor marks this one themselves, but they are different
+                // situations: NO_CRITERIA is a question with no marking guidance written
+                // anywhere, CRITERIA_UNCONFIRMED is a question whose guidance is fine but
+                // which nobody has confirmed on a site that requires it.
+                setRowStatus(
+                    id,
+                    (resp.error_code === 'NO_CRITERIA'
+                        || resp.error_code === 'CRITERIA_UNCONFIRMED'
+                        || resp.error_code === 'AI_PAUSED')
+                        ? 'manual' : 'pending'
+                );
                 if (callback) {
                     // Grading the whole queue: stay quiet and move to the next response,
                     // rather than stacking one alert per failure on top of the grader. The
@@ -1418,45 +1499,56 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification', 'core/log', 'cor
                             <span class="aigrader-feedback-label">${escapeHtml(strings.feedback_to_learner)}</span>
                             <span class="aigrader-feedback-barline-right">
                                 ${resp.languagelabel
-                                    ? `<span class="aigrader-lang-pill mds-badge badge mds-badge--secondary mds-badge--subtle">`
+                                    ? `<span class="${BADGE_PILL_SUBTLE} aigrader-lang-pill">`
                                         + `${escapeHtml(resp.languagelabel)}</span>`
                                     : ''}
-                                <span class="aigrader-saved-pill mds-badge badge mds-badge--success mds-badge--subtle"
+                                <span class="mds-badge mds-badge--pill mds-badge--success aigrader-saved-pill"
                                       id="saved-pill-${id}"
                                       hidden>${escapeHtml(strings.changes_saved)}</span>
-                                <span class="aigrader-grade-select">
-                                    <label for="grade-select-${id}">${strings.grade_label}</label>
-                                    <select id="grade-select-${id}"
-                                        class="aigrader-grade-dropdown ${config.selectClass || 'form-select form-select-sm'}">
-                                        ${gradeOptions}
-                                    </select>
+                                <span class="mds-select aigrader-grade-select">
+                                    <span class="mds-select-label-row">
+                                        <label class="mds-select-label"
+                                               for="grade-select-${id}">${strings.grade_label}</label>
+                                    </span>
+                                    <span class="mds-select-field-wrapper">
+                                        <select class="mds-select-field aigrader-grade-dropdown"
+                                                id="grade-select-${id}">
+                                            ${gradeOptions}
+                                        </select>
+                                    </span>
                                 </span>
                                 <button type="button" data-id="${id}"
-                                        class="aigrader-btn aigrader-toggle-edit-btn mds-btn btn btn-secondary mds-btn--size-md">
-                                    <i class="fa-solid fa-pen-to-square ag-icon-xs" aria-hidden="true"></i>
+                                        class="${BTN_SM_OUTLINE} aigrader-toggle-edit-btn">
+                                    <svg class="ag-icon-xs" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"
+                                         fill="none" stroke="currentColor" stroke-width="2">
+                                        <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
+                                        <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+                                    </svg>
                                     ${escapeHtml(strings.edit)}
                                 </button>
                                 <span class="aigrader-edit-actions" id="edit-actions-${id}" hidden>
                                     <button type="button" data-id="${id}"
-                                            class="aigrader-btn aigrader-save-edit-btn mds-btn btn btn-primary mds-btn--size-md">
-                                        <i class="fa-solid fa-check ag-icon-xs" aria-hidden="true"></i>
+                                            class="${BTN_SM_PRIMARY} aigrader-save-edit-btn">
+                                        <svg class="ag-icon-xs" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"
+                                             fill="none" stroke="currentColor" stroke-width="2">
+                                            <polyline points="20 6 9 17 4 12"/>
+                                        </svg>
                                         ${escapeHtml(strings.save_changes)}
                                     </button>
                                     <button type="button" data-id="${id}"
-                                            class="aigrader-btn aigrader-cancel-edit-btn mds-btn btn btn-secondary
-                                                   mds-btn--size-md">
+                                            class="${BTN_SM_OUTLINE} aigrader-cancel-edit-btn">
                                         ${escapeHtml(strings.cancel)}
                                     </button>
                                 </span>
                             </span>
                         </div>
-                        <textarea class="aigrader-feedback-edit" id="feedback-edit-${id}" readonly
+                        <textarea class="mds-textarea-field aigrader-feedback-edit" id="feedback-edit-${id}" readonly
                                   aria-label="${escapeHtml(strings.feedback_to_learner)}"></textarea>
                         <div class="aigrader-approval-actions">
                             <span class="aigrader-review-hint" id="review-hint-${id}"
                                   hidden>${escapeHtml(strings.read_answer_first)}</span>
                             <button type="button"
-                                    class="aigrader-btn aigrader-approve-btn mds-btn btn btn-primary mds-btn--size-lg"
+                                    class="${BTN_MD_PRIMARY} aigrader-approve-btn ag-btn-base ag-btn-primary"
                                     data-qubaid="${qubaid}" data-slot="${slot}" data-id="${id}">
                                 <i class="fa-solid fa-thumbs-up ag-icon-sm" aria-hidden="true"></i>
                                 ${strings.approve_save}
@@ -1688,20 +1780,20 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification', 'core/log', 'cor
             approved: strings.status_approved,
             manual: strings.status_manual
         };
-        // Each state is an MDS Badge variant: grey until something happens, blue while the
-        // suggestion is being made or waits for a decision, green once it is approved.
         const variants = {
-            pending: 'secondary',
-            grading: 'info',
-            graded: 'primary',
-            approved: 'success',
-            manual: 'warning'
+            pending: 'mds-badge--subtle mds-badge--secondary',
+            grading: 'mds-badge--info',
+            graded: 'mds-badge--success',
+            approved: 'mds-badge--success',
+            manual: 'mds-badge--warning'
         };
         $('#status-' + id)
             .removeClass('aigrader-status-pending aigrader-status-grading '
                 + 'aigrader-status-graded aigrader-status-approved aigrader-status-manual '
-                + 'mds-badge--secondary mds-badge--info mds-badge--primary mds-badge--success mds-badge--warning')
-            .addClass('aigrader-status-' + state + ' mds-badge--' + (variants[state] || 'secondary'))
+                + 'mds-badge--subtle mds-badge--secondary mds-badge--info '
+                + 'mds-badge--success mds-badge--warning')
+            .addClass('aigrader-status-' + state)
+            .addClass(variants[state] || variants.pending)
             .text(labels[state] || labels.pending);
     }
 
@@ -1769,9 +1861,15 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification', 'core/log', 'cor
                 // and resend only once the assessor has written something.
                 if (resp.needsacknowledgement && $(`#aigrader-ack-${id}`).length === 0) {
                     $btn.before(
-                        `<div id="aigrader-ack-${id}" class="aigrader-ack">` +
-                        `<label for="aigrader-ack-input-${id}">${escapeHtml(resp.message)}</label>` +
-                        `<textarea id="aigrader-ack-input-${id}" class="aigrader-ack-input" rows="2"></textarea>` +
+                        `<div id="aigrader-ack-${id}" class="mds-textarea aigrader-ack">` +
+                        `<div class="mds-textarea-label-row">` +
+                        `<label class="mds-textarea-label"` +
+                        ` for="aigrader-ack-input-${id}">${escapeHtml(resp.message)}</label>` +
+                        `</div>` +
+                        `<div class="mds-textarea-field-wrapper">` +
+                        `<textarea id="aigrader-ack-input-${id}"` +
+                        ` class="mds-textarea-field aigrader-ack-input" rows="2"></textarea>` +
+                        `</div>` +
                         `</div>`
                     );
                     $(`#aigrader-ack-input-${id}`).trigger('focus');
@@ -2017,16 +2115,27 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification', 'core/log', 'cor
             log('Documents response:', resp);
 
             if (!resp.ok || !resp.documents || resp.documents.length === 0) {
+                // With uploads turned off and nothing attached, the panel has nothing to
+                // show and nothing to offer, so it goes.
+                if (String($('#aigrader-documents').data('uploads')) === '0') {
+                    $('#aigrader-documents').prop('hidden', true);
+                    return;
+                }
                 $list.html('<div class="aigrader-no-documents">' + strings.no_documents + '</div>');
                 return;
             }
+            $('#aigrader-documents').prop('hidden', false);
 
             let html = '';
             resp.documents.forEach(doc => {
-                const statusKey = String(doc.status || '').replace(/[^a-z_-]/gi, '');
-                const statusVariant = {ready: 'success', processing: 'warning', failed: 'danger'}[statusKey] || 'secondary';
-                const statusClass = 'aigrader-doc-status-' + statusKey + ' mds-badge badge mds-badge--subtle mds-badge--'
-                    + statusVariant;
+                const docVariants = {
+                    ready: 'mds-badge--success',
+                    processing: 'mds-badge--info',
+                    failed: 'mds-badge--danger'
+                };
+                const statusClass = 'mds-badge mds-badge--pill '
+                    + (docVariants[doc.status] || 'mds-badge--subtle mds-badge--secondary')
+                    + ' aigrader-doc-status-' + doc.status;
                 const statusText = strings['document_' + doc.status] || doc.status;
                 const sizeKB = Math.round((parseInt(doc.sizeBytes, 10) || 0) / 1024);
 
@@ -2038,12 +2147,17 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification', 'core/log', 'cor
                         <div class="aigrader-doc-name">${escapeHtml(doc.filename)}</div>
                         <div class="aigrader-doc-meta">${sizeKB} KB</div>
                     </div>
-                    <span class="aigrader-doc-status ${escapeHtml(statusClass)}">${escapeHtml(statusText)}</span>
+                    <span class="aigrader-doc-status ${statusClass}">${escapeHtml(statusText)}</span>
                     <button type="button" data-docid="${escapeHtml(doc.id)}"
-                            class="aigrader-doc-delete mds-btn btn btn-ghost mds-btn--size-md mds-btn--icon-only"
-                            title="${escapeHtml(strings.document_delete)}"
-                            aria-label="${escapeHtml(strings.document_delete)}">
-                        <i class="fa-solid fa-trash-can" aria-hidden="true"></i>
+                            class="mds-btn btn btn-ghost mds-btn--size-sm aigrader-doc-delete"
+                            aria-label="${escapeHtml(strings.document_delete)}"
+                            title="${escapeHtml(strings.document_delete)}">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"
+                             fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <polyline points="3 6 5 6 21 6"/>
+                            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6
+                                     m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+                        </svg>
                     </button>
                 </div>`;
             });
@@ -2169,13 +2283,20 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification', 'core/log', 'cor
 
             if (resp.ok && resp.settings) {
                 $('#aigrader-extra-instructions').val(resp.settings.extraInstructions || '');
-                const savedLanguage = resp.settings.feedbackLanguage || 'en';
-                // Use native JavaScript to set dropdown value (more reliable)
+                // An empty language means the quiz has none of its own: the server then uses
+                // the site default, or each learner's language where the site says so.
+                let savedLanguage = resp.settings.feedbackLanguage || '';
                 const langSelect = document.getElementById('aigrader-feedback-language');
                 if (langSelect) {
                     langSelect.value = savedLanguage;
+                    if (langSelect.value !== savedLanguage) {
+                        // Not offered here (e.g. saved as "follow the learner" before the site
+                        // default changed): show and use the site's starting value instead.
+                        savedLanguage = config.defaultLanguage || '';
+                        langSelect.value = savedLanguage;
+                    }
                 }
-                // CRITICAL: Update config.language so grading uses the saved language
+                // Grading sends this, so it must match what the dropdown shows.
                 config.language = savedLanguage;
                 log('Language set from saved settings:', config.language);
             }
@@ -2195,7 +2316,7 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification', 'core/log', 'cor
         const instructions = $('#aigrader-extra-instructions').val();
         // Use native JavaScript to get dropdown value (more reliable than jQuery for selects)
         const langSelect = document.getElementById('aigrader-feedback-language');
-        const feedbackLanguage = langSelect ? langSelect.value : (config.language || 'en');
+        const feedbackLanguage = langSelect ? langSelect.value : (config.language || '');
         const $btn = $('#aigrader-save-instructions');
         const $status = $('#aigrader-instructions-status');
 
@@ -2235,128 +2356,113 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification', 'core/log', 'cor
         });
     }
 
+    // Every language string this module renders, in one list. The request below and the
+    // assignment that follows it are both built from this list, so the two cannot drift
+    // apart. Keeping a second, positional list in step by hand is how a string ends up
+    // displayed under the wrong name.
+    const STRING_KEYS = [
+        'processing',
+        'grading',
+        'success',
+        'error',
+        'error_connection',
+        'error_fetching_credits',
+        'error_fetching_credits_title',
+        'setup_needed',
+        'setup_open',
+        'error_grading',
+        'no_essays',
+        'no_essays_message',
+        'grading_complete',
+        'feedback',
+        'show_more',
+        'show_less',
+        'show_all_responses',
+        'show_ungraded_only',
+        'loading',
+        'extracting_text',
+        'no_documents',
+        'document_ready',
+        'document_processing',
+        'document_failed',
+        'document_delete',
+        'document_delete_confirm',
+        'document_uploaded',
+        'document_upload_error',
+        'document_deleted',
+        'ai_grade',
+        'pending_approval',
+        'approve_save',
+        'saving',
+        'saved_to_gradebook',
+        'grade_saved',
+        'grade_label',
+        'grade_0',
+        'grade_1',
+        'grade_2',
+        'grade_3',
+        'instructions_saved',
+        'regrading',
+        'regrading_complete',
+        'no_graded_essays',
+        'no_graded_essays_message',
+        'confirm_regrade',
+        'feedback_strengths',
+        'feedback_improvements',
+        'feedback_suggestions',
+        'feedback_other',
+        'feedback_none',
+        'feedback_notrecorded',
+        'notgraded',
+        'previousattempt',
+        'edit_feedback',
+        'update_preview',
+        'review_countdown',
+        'no_grading_data',
+        'attemptnumber',
+        'attemptnumberofmax',
+        'all_graded',
+        'all_graded_message',
+        'error_nomaxmark',
+        'error_nomarkselected',
+        'criteria_heading',
+        'criteria_heading_inferred',
+        'criteria_heading_extracted',
+        'policy_withheld',
+        'policy_not_applied',
+        'suggested_grade',
+        'feedback_to_learner',
+        'edit',
+        'save_changes',
+        'cancel',
+        'changes_saved',
+        'savedtogradebook',
+        'read_answer_first',
+        'status_pending',
+        'status_grading',
+        'status_graded',
+        'status_approved',
+        'status_manual',
+        'criteria_total',
+        'grading_complete_message',
+        'learner_preview',
+        'byok_badge_label',
+        'byok_badge_title',
+        'byok_badge_value',
+        'grading_partial_message',
+    ];
+
     /**
      * Fetch every string this module renders.
      *
-     * The results are destructured positionally, so the order of the keys below and the
-     * order of the assignments must stay in step.
-     *
-     * Load language strings required by module
      * @return {Promise} Resolves once the strings are held.
      */
     function loadStrings() {
-        return Str.get_strings([
-            {key: 'processing', component: 'quiz_aigrader'},
-            {key: 'grading', component: 'quiz_aigrader'},
-            {key: 'success', component: 'quiz_aigrader'},
-            {key: 'error', component: 'quiz_aigrader'},
-            {key: 'error_connection', component: 'quiz_aigrader'},
-            {key: 'error_fetching_credits', component: 'quiz_aigrader'},
-            {key: 'error_grading', component: 'quiz_aigrader'},
-            {key: 'no_essays', component: 'quiz_aigrader'},
-            {key: 'no_essays_message', component: 'quiz_aigrader'},
-            {key: 'grading_complete', component: 'quiz_aigrader'},
-            {key: 'feedback', component: 'quiz_aigrader'},
-            {key: 'show_more', component: 'quiz_aigrader'},
-            {key: 'show_less', component: 'quiz_aigrader'},
-            {key: 'show_all_responses', component: 'quiz_aigrader'},
-            {key: 'show_ungraded_only', component: 'quiz_aigrader'},
-            {key: 'loading', component: 'quiz_aigrader'},
-            {key: 'extracting_text', component: 'quiz_aigrader'},
-            {key: 'no_documents', component: 'quiz_aigrader'},
-            {key: 'document_ready', component: 'quiz_aigrader'},
-            {key: 'document_processing', component: 'quiz_aigrader'},
-            {key: 'document_failed', component: 'quiz_aigrader'},
-            {key: 'document_delete', component: 'quiz_aigrader'},
-            {key: 'document_delete_confirm', component: 'quiz_aigrader'},
-            {key: 'document_uploaded', component: 'quiz_aigrader'},
-            {key: 'document_upload_error', component: 'quiz_aigrader'},
-            {key: 'document_deleted', component: 'quiz_aigrader'},
-            {key: 'ai_grade', component: 'quiz_aigrader'},
-            {key: 'pending_approval', component: 'quiz_aigrader'},
-            {key: 'approve_save', component: 'quiz_aigrader'},
-            {key: 'saving', component: 'quiz_aigrader'},
-            {key: 'saved_to_gradebook', component: 'quiz_aigrader'},
-            {key: 'grade_saved', component: 'quiz_aigrader'},
-            {key: 'grade_label', component: 'quiz_aigrader'},
-            {key: 'grade_0', component: 'quiz_aigrader'},
-            {key: 'grade_1', component: 'quiz_aigrader'},
-            {key: 'grade_2', component: 'quiz_aigrader'},
-            {key: 'grade_3', component: 'quiz_aigrader'},
-            {key: 'instructions_saved', component: 'quiz_aigrader'},
-            {key: 'regrading', component: 'quiz_aigrader'},
-            {key: 'regrading_complete', component: 'quiz_aigrader'},
-            {key: 'no_graded_essays', component: 'quiz_aigrader'},
-            {key: 'no_graded_essays_message', component: 'quiz_aigrader'},
-            {key: 'confirm_regrade', component: 'quiz_aigrader'},
-            {key: 'feedback_strengths', component: 'quiz_aigrader'},
-            {key: 'feedback_improvements', component: 'quiz_aigrader'},
-            {key: 'feedback_suggestions', component: 'quiz_aigrader'},
-            {key: 'feedback_other', component: 'quiz_aigrader'},
-            {key: 'feedback_none', component: 'quiz_aigrader'},
-            {key: 'feedback_notrecorded', component: 'quiz_aigrader'},
-            {key: 'notgraded', component: 'quiz_aigrader'},
-            {key: 'previousattempt', component: 'quiz_aigrader'},
-            {key: 'edit_feedback', component: 'quiz_aigrader'},
-            {key: 'update_preview', component: 'quiz_aigrader'},
-            {key: 'review_countdown', component: 'quiz_aigrader'},
-            {key: 'no_grading_data', component: 'quiz_aigrader'},
-            {key: 'attemptnumber', component: 'quiz_aigrader'},
-            {key: 'attemptnumberofmax', component: 'quiz_aigrader'},
-            {key: 'all_graded', component: 'quiz_aigrader'},
-            {key: 'all_graded_message', component: 'quiz_aigrader'},
-            {key: 'error_nomaxmark', component: 'quiz_aigrader'},
-            {key: 'error_nomarkselected', component: 'quiz_aigrader'},
-            {key: 'criteria_heading', component: 'quiz_aigrader'},
-            {key: 'criteria_heading_inferred', component: 'quiz_aigrader'},
-            {key: 'criteria_heading_extracted', component: 'quiz_aigrader'},
-            {key: 'policy_withheld', component: 'quiz_aigrader'},
-            {key: 'policy_not_applied', component: 'quiz_aigrader'},
-            {key: 'suggested_grade', component: 'quiz_aigrader'},
-            {key: 'feedback_to_learner', component: 'quiz_aigrader'},
-            {key: 'edit', component: 'quiz_aigrader'},
-            {key: 'save_changes', component: 'quiz_aigrader'},
-            {key: 'cancel', component: 'quiz_aigrader'},
-            {key: 'changes_saved', component: 'quiz_aigrader'},
-            {key: 'savedtogradebook', component: 'quiz_aigrader'},
-            {key: 'read_answer_first', component: 'quiz_aigrader'},
-            {key: 'status_pending', component: 'quiz_aigrader'},
-            {key: 'status_grading', component: 'quiz_aigrader'},
-            {key: 'status_graded', component: 'quiz_aigrader'},
-            {key: 'status_approved', component: 'quiz_aigrader'},
-            {key: 'status_manual', component: 'quiz_aigrader'},
-            {key: 'criteria_total', component: 'quiz_aigrader'},
-            {key: 'grading_complete_message', component: 'quiz_aigrader'},
-            {key: 'learner_preview', component: 'quiz_aigrader'},
-            {key: 'dismiss', component: 'quiz_aigrader'},
-            {key: 'grading_partial_message', component: 'quiz_aigrader'},
-            {key: 'byok_badge_label', component: 'quiz_aigrader'},
-            {key: 'byok_badge_value', component: 'quiz_aigrader'},
-            {key: 'byok_badge_title', component: 'quiz_aigrader'}
-        ]).then(result => {
-            // Assigned by name: the keys match the language strings, which are snake_case.
-            [
-                'processing', 'grading', 'success', 'error', 'error_connection', 'error_fetching_credits',
-                'error_grading', 'no_essays', 'no_essays_message', 'grading_complete', 'feedback',
-                'show_more', 'show_less', 'show_all_responses', 'show_ungraded_only', 'loading',
-                'extracting_text', 'no_documents', 'document_ready', 'document_processing',
-                'document_failed', 'document_delete', 'document_delete_confirm', 'document_uploaded',
-                'document_upload_error', 'document_deleted', 'ai_grade', 'pending_approval', 'approve_save',
-                'saving', 'saved_to_gradebook', 'grade_saved', 'grade_label', 'grade_0', 'grade_1',
-                'grade_2', 'grade_3', 'instructions_saved', 'regrading', 'regrading_complete',
-                'no_graded_essays', 'no_graded_essays_message', 'confirm_regrade', 'feedback_strengths',
-                'feedback_improvements', 'feedback_suggestions', 'feedback_other', 'feedback_none',
-                'feedback_notrecorded', 'notgraded', 'previousattempt', 'edit_feedback', 'update_preview',
-                'review_countdown', 'no_grading_data', 'attemptnumber', 'attemptnumberofmax', 'all_graded',
-                'all_graded_message', 'error_nomaxmark', 'error_nomarkselected', 'criteria_heading',
-                'criteria_heading_inferred', 'criteria_heading_extracted', 'policy_withheld',
-                'policy_not_applied', 'suggested_grade', 'feedback_to_learner', 'edit', 'save_changes',
-                'cancel', 'changes_saved', 'savedtogradebook', 'read_answer_first', 'status_pending',
-                'status_grading', 'status_graded', 'status_approved', 'status_manual', 'criteria_total',
-                'grading_complete_message', 'learner_preview', 'dismiss', 'grading_partial_message',
-                'byok_badge_label', 'byok_badge_value', 'byok_badge_title'
-            ].forEach((name, index) => {
-                strings[name] = result[index];
+        const request = STRING_KEYS.map(key => ({key: key, component: 'quiz_aigrader'}));
+
+        return Str.get_strings(request).then(result => {
+            STRING_KEYS.forEach((key, index) => {
+                strings[key] = result[index];
             });
 
             return true;
@@ -2524,7 +2630,10 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification', 'core/log', 'cor
         // Document section toggle
         $(document).on('click', '#aigrader-documents-header, #aigrader-documents-toggle', function(e) {
             e.stopPropagation();
-            const collapsed = $('#aigrader-documents').toggleClass('is-collapsed').hasClass('is-collapsed');
+            const collapsed = $('#aigrader-documents').toggleClass('is-collapsed')
+                .hasClass('is-collapsed');
+            // Keep the announced state true, or a screen reader says "expanded" on a
+            // panel that is shut.
             $('#aigrader-documents-toggle').attr('aria-expanded', collapsed ? 'false' : 'true');
         });
 
@@ -2687,7 +2796,7 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification', 'core/log', 'cor
         // Language dropdown change handler - update config.language immediately (using native JS)
         $(document).on('change', '#aigrader-feedback-language', function() {
             const langSelect = document.getElementById('aigrader-feedback-language');
-            config.language = langSelect ? langSelect.value : 'en';
+            config.language = langSelect ? langSelect.value : '';
             log('Language changed to:', config.language);
         });
 
@@ -2817,9 +2926,9 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification', 'core/log', 'cor
 
             // Try to get ajaxurl from multiple sources
             if (!config.ajaxurl) {
-                // Source 1: data attribute on container
                 var container = document.getElementById('aigrader-root');
                 if (container && container.dataset.ajaxurl) {
+                    // Source 1: a data attribute on the container.
                     config.ajaxurl = container.dataset.ajaxurl;
                     log('Got ajaxurl from data attribute:', config.ajaxurl);
                 } else if (typeof M !== 'undefined' && M.cfg && M.cfg.wwwroot) {
@@ -2853,8 +2962,8 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification', 'core/log', 'cor
                     loadDocuments();
                     loadSettings();
                     registerHandlers();
-                    // Initialise the essay count on page load.
                     updateEssayCount();
+
                     return true;
                 })
                 .catch(Notification.exception);

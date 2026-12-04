@@ -108,6 +108,46 @@ final class formatter_test extends \advanced_testcase {
     }
 
     /**
+     * A rubric typed as plain lines keeps its lines, even though it is stored as HTML.
+     *
+     * This is how a numbered list pasted into a field without the editor is stored: the
+     * format says HTML but the only structure is the newlines. HTML treats those as
+     * ordinary space, so before this the three criteria read as one run-on line and a
+     * readable rubric was counted as free text, which marked the response holistically
+     * instead of per criterion.
+     */
+    public function test_rubric_text_keeps_plain_lines_stored_as_html(): void {
+        $rubric = "Marking criteria:\n1. Identifies the requirements (4 marks)\n"
+            . "2. Explains the monitoring (3 marks)\n3. Describes the reporting (3 marks)";
+
+        $text = formatter::rubric_text($rubric);
+
+        $this->assertSame(4, count(explode("\n", $text)), 'each line stays its own line');
+        $this->assertStringContainsString("1. Identifies the requirements (4 marks)\n", $text);
+
+        // And the criteria now read as written, which is what the lines were for.
+        $resolved = \quiz_aigrader\local\criteria::for_fields($rubric, '', '', 10.0, 10.0);
+        $this->assertSame(\quiz_aigrader\local\criteria::CERTAIN, $resolved['confidence']);
+        $this->assertCount(3, $resolved['criteria']);
+    }
+
+    /**
+     * Markup of its own is left to decide the structure.
+     *
+     * A real HTML rubric already says where its lines are, so the newlines between its
+     * tags are the author's indentation and must not become breaks.
+     */
+    public function test_rubric_text_leaves_real_markup_alone(): void {
+        $text = formatter::rubric_text(
+            "<ul>\n  <li>Identifies the requirements (4 marks)</li>\n"
+            . "  <li>Explains the monitoring (6 marks)</li>\n</ul>"
+        );
+
+        $lines = array_values(array_filter(array_map('trim', explode("\n", $text)), 'strlen'));
+        $this->assertCount(2, $lines, 'one line per list item, not one per source line');
+    }
+
+    /**
      * Nothing in, nothing out.
      */
     public function test_html_to_text_handles_empty(): void {

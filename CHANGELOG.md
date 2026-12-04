@@ -1,9 +1,10 @@
 # Changelog
 
-## 5.3.0 - 2026-11-24
+## 5.3.0 - 2026-12-04
 
-Version: `2026112800`. The screens are rebuilt on the Moodle Design System (MDS), finished in the
-LMS Labs premium style. No database changes. Tested on Moodle 4.5, 5.1 and 5.3, light and dark.
+Version: `2026120400`. Built on 5.1.8: everything in 5.1.1 to 5.1.8 is included, along with the
+never-released 5.2.0 below. The upgrade step that encrypts a stored API key now runs at
+`2026120400`, so sites coming from 5.1.8 get it. No database schema changes.
 
 ## Added: bring your own API key
 
@@ -123,7 +124,7 @@ LMS Labs premium style. No database changes. Tested on Moodle 4.5, 5.1 and 5.3, 
   allow `data:` URLs in CSS, so their icons are Font Awesome glyphs in the markup.
 - PHPUnit tests for the design system support. 159 tests in total.
 
-## 5.2.0 - 2026-11-24
+## 5.2.0 - 2026-11-24 (not released; included in 5.3.0)
 
 Version: `2026112400`. Every recommendation from the 5.1.0 production readiness audit, built and
 tested on Moodle 5.1 and 5.3. No database changes. **Needs the LMS Labs grading service from
@@ -160,47 +161,467 @@ tested on Moodle 5.1 and 5.3. No database changes. **Needs the LMS Labs grading 
   broken placeholder.
 - A second element with the same id on each card (`grade-<row>`) was removed.
 
-## 5.1.0 - 2026-11-23
+## 5.1.8
 
-Version: `2026112300`. Production readiness release for Moodle partner review: a line-by-line
-security, privacy and standards audit, with every finding fixed or documented. No database changes.
+A visual audit of every control on every screen. Nothing about marking, marks, settings or the
+gradebook changes; this release is what the screens look like.
 
-### Security
-- **The grading endpoint now enforces the same access rules as the report page.** Suggesting or
-  approving a mark is refused for an attempt that is not finished, for a learner outside every
-  group the assessor can access under separate groups, and for any question that is not an essay.
-  Before, a direct request could mark an in-progress attempt or a learner in another group.
-- **A reference document can only be deleted from the quiz it belongs to.** The service identifies
-  documents by site, so an assessor could delete another course's marking guide by its id.
-- A grading service reply outside the question's scale (for example "7/5") is clamped before it is
-  offered to the assessor. Redirects on service calls are capped at three.
-- The learner's name is escaped in the HTML body of the "marking complete" notification.
-- The document list escapes the status the service returns before it reaches a class attribute.
+Controls were being measured at six different heights on a single screen - 16, 20, 22, 28, 36
+and 42 pixels - and sixteen of twenty control rows had their contents sitting at different
+heights within the row. Both are now one value each.
 
-### Privacy
-- **Assessment decisions are now found, exported and erased for both the learner and the
-  assessor.** The decisions table was declared and deleted, but never used to find a user's
-  contexts nor exported, so a learner marked by hand (no AI suggestion) could not be found.
-- The attempt context export now includes the AI's suggested mark, feedback and criteria.
-- Email addresses on the marking queue respect the site's identity fields and
-  `moodle/site:viewuseridentity`, as core reports do.
+### Why controls were different heights
+
+Buttons and badges used a line height shorter than their own font size: 14 or 16 pixel text in a
+12 pixel line box. The declared padding then rendered as about half of itself - on a status pill
+the text's ink touched the top edge - and the control's height came from whatever happened to be
+inside it. The same button class measured 28 pixels with text in it and 36 pixels with a count
+badge in it, side by side in one row.
+
+There is now one height per control size, declared once and used by every button, field and
+button-shaped label.
+
+### What else moved
+
+- **Status pills sat above the centre line** of the control beside them. The rule that stopped a
+  pill stretching to the tallest item in its row also cancelled the row's centring.
+- **Status pills were cramped.** They now carry a little more room around the label than stock
+  Moodle, on the same spacing scale.
+- **The queue's search icon overlapped its own placeholder text.** The icon was positioned on
+  top of the field and the field's compensating padding never applied. The icon is now laid out
+  as part of the field.
+- **The screen-reader label on the search box still reserved its row**, pushing the field ten
+  pixels below the buttons beside it. The label is unchanged and still read out; only the empty
+  row collapses.
+- **Two Apply buttons were a size smaller than the fields they sat beside**, in the date filter
+  and in the grading time statistics.
+- **The upload button was built outside the button component** and carried its own size; the
+  file-types hint beside it had no gap at all.
+- Spacing that had drifted off the four and eight pixel scale - six pixels here, ten there - is
+  back on it.
+
+## 5.1.7 - 2026-12-02
+
+Two site settings now do what they say. Follows 5.1.6. Nothing about how an answer is marked
+changes, and a site that has never touched either setting needs to do nothing.
 
 ### Fixed
-- The "Processing..." loading overlay had no style that reached it and showed permanently under
-  the report. It is now a proper full-page overlay, hidden until grading runs, and announced to
-  screen readers.
-- Names containing "&" were escaped twice on the marking queue.
-- Essay Guard alerts were hard-coded English; every string is now in the language pack.
-- Learner responses are formatted in the quiz context, so filters run as on the review page.
-- Reference document deletion uses Moodle's confirmation dialogue instead of the browser's.
+- **Default feedback language is now used.** The setting was saved and never read. A quiz with
+  no language of its own wrote feedback in the *assessor's* Moodle interface language, so two
+  assessors marking one cohort could send feedback in two languages. There is now one rule:
+  the language the quiz chose; else the site default; and where the site default is
+  *Learner's preferred language* (the default), each learner's own Moodle language, looked up
+  from their profile, never the assessor's. On a quiz with nothing chosen, the grading
+  screen's language list now reads *Learner's preferred language* instead of showing English.
+- **Turning off reference documents now removes the upload.** The setting only refused the
+  upload on the server, after the screen had offered it. With it off, the upload control and
+  its hint are gone and the help text says why. Guides already attached to a quiz are still
+  listed and still used; a quiz with none no longer shows the panel at all. With the setting
+  on, nothing changes.
+
+### What a site should check
+- If your site default is *Learner's preferred language*, feedback for a quiz with no language
+  of its own now follows each learner's profile language. Quizzes that already chose a
+  language are unchanged.
+
+## 5.1.6 - 2026-11-30
+
+Restores three comment markers the release pipeline reads. Nothing here changes how anything
+is marked, and nothing a site sees changes at all.
+
+### Fixed
+- **Three acknowledged `PARAM_RAW` reads are recognised by the release gate again.** Eight
+  places in this plugin take a raw parameter on purpose - an API credential, two sesskey
+  tokens, a JSON blob checked field by field, an opaque remote id and the prompt text - and
+  each carries a `pipeline-ignore: PARAM_RAW` marker saying so. 5.1.5 reworded three of them
+  to put the marker second, because Moodle's checker warns that an inline comment must start
+  with a capital letter and the CI fails on warnings. The release gate reads the marker at the
+  start of the comment, so those three stopped counting as acknowledged and the release was
+  held. The wording is now byte-identical to 5.1.1's, which passed, and the checker is
+  satisfied by a `phpcs:ignore` line above each one rather than by moving the marker.
+
+### A note for whoever ships the next one
+Two gates read the same comment and want opposite things: Moodle's checker wants a capital
+letter first, the release pipeline wants its marker first. Satisfy the pipeline and suppress
+the one sniff, in that order - never reword a marker to please a linter. If a release is held
+by the security review, compare the `pipeline-ignore` lines against the last release that
+actually shipped before looking anywhere else.
+
+## 5.1.5 - 2026-11-30
+
+The rest of what Moodle's plugin CI asks for. Nothing here changes how anything is marked.
+
+### Fixed
+- **The language file is in the order Moodle expects.** Its five hundred and ten strings are
+  now in alphabetical order, as core's are, and the section comments that sat between them
+  are gone. The checker flags both, and it was the only thing still failing Code Checker.
+  Nothing a site sees changes: a string's key, its text and the place it is used are all
+  untouched.
+- **The built AMD files match their source again.** They had not since 5.1.1: they were
+  produced by a stand-in for Moodle's build that transpiled everything to ES5, where Moodle's
+  own Grunt keeps the modern syntax its supported browsers understand. Every built file in
+  this release comes from Moodle's own Grunt and has been checked, byte for byte, against
+  what the CI produces. The modules are a little smaller as a result.
+- **The tests declare what they cover on every supported Moodle.** Each test class carries
+  both the `@covers` line in its docblock and PHPUnit 10's `#[CoversClass]` attribute, and
+  the attribute sat between the docblock and the class. On Moodle 5.0 and up that is read
+  correctly; on 4.4 and 4.5, where attributes are not consulted, it hid the docblock from the
+  checker entirely and every test method was reported as declaring no coverage. The attribute
+  now sits above the docblock, which both versions read. Nothing about the tests changed.
+- **The AMD modules pass Moodle's ESLint with nothing left over.** The CI runs it with
+  `--max-lint-warnings 0`, so a warning fails the build exactly as an error does. There were
+  eighty-eight, almost all of them introduced by 5.1.1's rewrite, and they are why no release
+  package has been built since. There are now none.
+- **The language strings are loaded from one list instead of two.** Eighty-five keys were
+  requested in one order and unpacked positionally in a second, hand-maintained list of the
+  same eighty-five names - the comment above it warned that the two "must stay in step". They
+  were in step, so nothing was being shown under the wrong name, but one edit in the wrong
+  place would have done it silently. Both are now built from a single list.
+- **No stray whitespace in the markup of a graded row.** Six of the warnings were over-long
+  `class="..."` attributes, and the obvious way to shorten a line - wrapping it - puts the
+  line break and its indentation inside the attribute, and so into the page. The class lists
+  are now named once at the top of the module and referenced. One such wrapped attribute had
+  been there since before this release; it is gone too, so the rendered HTML is very slightly
+  smaller than 5.1.4's.
+
+### Known, and deliberately left
+Three warnings are suppressed in place rather than fixed, each with its reason in the source:
+the two functions over Moodle's complexity limit - the feedback formatter and the grading
+response handler - and the browser `confirm()` that guards deleting a reference document.
+Splitting those functions changes what a learner reads and what happens on the marking path,
+and replacing that `confirm()` changes a destructive flow. None of that belongs in a release
+whose whole purpose is to change nothing. They are the next release's work.
+
+### A note for whoever ships the next one
+Run the checks where the plugin will actually live. Several of the Moodle coding standard's
+sniffs only run when the plugin sits inside a Moodle tree, so running them on a copy on its
+own reports a clean file and the CI then fails on the same code. Run
+`phpcs --standard=moodle` against the deployed copy under `mod/quiz/report/aigrader`, not
+against the source directory. The same is true of the AMD build: it resolves a module's name
+from its path inside the Moodle tree, so building it anywhere else either fails or bakes in
+the wrong name.
+
+Run them with the flags the workflow uses, too. It runs `phpcs --max-warnings 0`,
+`phpdoc --max-warnings 0`, `grunt --max-lint-warnings 0` and `phpunit --fail-on-warning`. A
+local run that reports "0 errors" and some warnings is a red build, which is how four
+releases in a row were tagged, announced, and quietly produced no package at all.
+
+Set `moodleBranch` when you run the checker, and run it once per supported branch. Several
+sniffs do nothing at all without it, and some behave differently per version: the one that
+caught the test annotations above is off below Moodle 5.0 and on above it. Check that your
+own moodle-cs actually contains the sniffs the CI runs, too - the build used here leaves the
+whole `moodle.PHPUnit` group out of the standard, so those sniffs stay silent unless the
+ruleset names them.
+
+And build the AMD modules with Moodle's own Grunt, from inside the Moodle tree - never with
+anything that merely imitates it. A stand-in built here for a long time, and it was wrong:
+it read its own (absent) browser list rather than Moodle's, so it transpiled everything down
+to ES5 while Moodle's targets - Chrome 93 and newer and its peers - keep `const`, `let` and
+arrow functions. The committed build had therefore not matched the source since 5.1.1. No
+one found out, because Grunt's ESLint step failed first every single time and the check that
+compares the built files never ran. The two faults hid each other. `npm install` in the
+Moodle root is enough to build properly, once `shifter` is dropped from its package.json -
+it is a YUI tool, nothing to do with AMD, and its download is the only one that fails here.
+
+
+## 5.1.4 - 2026-11-30
+
+Nothing in this release changes how anything is marked. It is 5.1.3 made to pass Moodle's own
+plugin CI, which 5.1.3 did not, so no release package was ever built for it.
+
+### Fixed
+- **The stylesheet passes Moodle's stylelint rules.** Moodle's plugin CI rejects a stylesheet
+  that carries a `data:` URL or indents with two spaces, and the Moodle Design System build
+  produced both. The twenty-eight inlined icons are now fourteen real SVG files in `pix/`,
+  referenced with the `[[pix:...]]` placeholder Moodle resolves at serve time, which is how
+  core does it and which makes them cacheable rather than repeated inside the stylesheet.
+  The build does this itself, so it cannot come back.
+- **A high-contrast rule that never applied now applies.** The forced-colors block that keeps
+  the select chevron visible in Windows High Contrast had been written as
+  `.aigrader-container @media (forced-colors: active)`, which is not valid CSS, so the whole
+  block was ignored. It is now a real media query and the chevron no longer disappears.
+- **The code passes the Moodle coding standard and the PHPDoc checker**: two missing
+  docblocks, a missing `@param`, four over-long lines and a handful of formatting points. No
+  behaviour changed with any of them.
+
+
+## 5.1.3 - 2026-11-30
+
+### Fixed
+- **The marking card no longer says a mark is one overall mark while showing the breakdown
+  underneath it.** Every card on a site that does not require confirmed criteria carried the
+  line *"This question's criteria are not confirmed yet, so this is one overall mark. Confirm
+  them in the Marking criteria check for a per-criterion breakdown."* — directly above a
+  per-criterion breakdown with a mark against each criterion.
+
+  The cause is the one 5.1.1 fixed in the grading path but not here. Three places asked only
+  whether a question was confirmed, when the question that matters is whether the site
+  *requires* confirmation and this question has none. On a site that does not require it, no
+  question is ever confirmed, so all three answered yes for every question:
+
+  - the card's context line said the mark was holistic when it was not;
+  - the question's own criteria were withheld from the grading request as a hint, so guidance
+    that could not be read exactly was condensed with less to go on than the plugin had;
+  - anything the assessor should check before approving was withheld from the card.
+
+  All three now ask `confirmed::gated()`, which is true only when the site requires
+  confirmation and the question has none. Where a site does require it, nothing changes: an
+  unconfirmed question still gets one overall mark and the card still says so.
+
+
+## 5.1.2 - 2026-11-30
 
 ### Changed
-- Each queue row shows which question it is (Q1, Q2...), so three rows for one learner can be
-  told apart. The submission date filter is aligned on one line with a styled Apply button.
-  Long criterion labels wrap beside a score box that stays pinned to the right.
-- CI is green again: phpcs, PHPDoc and ESLint warnings fixed (84 ESLint warnings to 0), and a
-  corrupted character class in the feedback bullet pattern rewritten with explicit escapes.
-- New `\quiz_aigrader\local\access` class with unit tests; 150 tests in total.
+- **The criteria column says where a breakdown came from in words, and explains itself.**
+  The column used to label an inferred breakdown `AI`, which read as a claim about who did
+  the marking. It is now **From guidance**, because that is what happened: the question's own
+  marking guidance was read and the marking points were worked out from it. Nothing about the
+  marking changed, only what the column says.
+
+  Every state in that column - confirmed, read as written, from guidance, no guidance,
+  awaiting confirmation - now carries a small question-mark button beside it. Hovering,
+  focusing or tapping it shows what that state means for the question in front of you and
+  what, if anything, you would do about it. It is a Moodle Design System tooltip, reached from
+  the keyboard and announced to a screen reader through `aria-describedby`.
+
+  The tooltip never holds anything that is not also written in the panel's own notes, so a
+  phone, which has no hover, hides nothing.
+
+- **From guidance reads as information, not as a warning.** It used to carry the same amber as
+  a question with no marking guidance at all, which made it look like a fault an assessor
+  could not act on. A question whose marking points were worked out from its own guidance is
+  being marked the way its author asked for, so it now reads as information. Nothing is marked
+  differently. A question that does need attention - no guidance found, or a confirmation
+  outstanding on a site that requires one - still carries amber.
+
+- **A question marked from its own guidance no longer counts as a question needing
+  attention.** The Marking criteria check counted every such question as an issue, so a site
+  whose marking guides are written as prose - which is most sites - opened the panel to
+  "10 of 10 questions in this queue need attention" when not one of them needed anything. The
+  count now covers what an assessor can actually act on: a question with no marking guidance
+  at all, and guidance whose own numbers do not work (too many or too few criteria, or marks
+  that do not add up to the question's mark). Where a site requires confirmation, the count is
+  the outstanding confirmations, exactly as before.
+
+### Fixed
+- **A marking guide that ends with a note to the assessor is now read as written.** A guide
+  such as
+
+  ```
+  1. Identifies the requirements (4 marks)
+  2. Explains the monitoring (3 marks)
+  3. Describes the reporting (3 marks)
+  Accept any reasonable wording.
+  ```
+
+  was counted as laid out oddly, because an unmarked line beside a criterion is normally that
+  criterion continued on a second line. The whole guide then went to be condensed and the
+  response was marked holistically, even though an assessor reading the screen could see three
+  criteria worth four, three and three.
+
+  The last line is now recognised as a record about how to mark rather than a criterion, and
+  the three criteria are used exactly as written. The test is deliberately narrow: the line
+  must open the way an instruction to the marker opens, be a whole sentence, carry no marks of
+  its own, have nothing marked after it anywhere in the field, and every criterion before it
+  must carry its own marks. A trailing line that reads as a description continuing
+  ("Must reference the Act by name."), a note in the middle of the list, a list with a gap in
+  it, and a note that carries marks of its own all still go for review, as before.
+
+  Seven cases covering each of those boundaries are in `tests/fixtures/criteria_plaintext.json`.
+
+## 5.1.1 - 2026-11-30
+
+### Fixed
+- **Upgrading to 5.0.4 stopped every existing question marking against its own marking
+  guide.** `db/upgrade.php` wrote no value for `criteria_confirmation`, and the code read an
+  unset value as on, so a site that upgraded had every question in every live quiz fall to a
+  single overall mark with no breakdown until an editing teacher opened each one and
+  confirmed it. Nothing warned about this and nobody asked for it.
+
+  From this version an unconfirmed question marks against the guidance its author wrote,
+  exactly as it did before 5.0.4. Confirming a question improves it rather than being the
+  price of it. Requiring confirmation is now a setting a site turns on
+  (**Require confirmed criteria before marking per criterion**, off by default).
+
+  Approval was already mandatory before any mark reached a learner, so nothing here
+  weakens the human check: `manual_grade()` and the gradebook write both sit behind
+  **Approve**, as they always have.
+
+- **A question edited after its criteria were confirmed no longer stops marking.** It falls
+  back to re-reading its guidance instead of halting.
+
+- **`When a question has no marking guide` works again.** The grading path tested the
+  confirmation state before the question's own content, so that setting was inert for every
+  question that had guidance but no confirmation. The guards now read content state first.
+
+- **An unconfirmed question no longer reports itself as having no criteria.** On a site set
+  to *Mark by hand* it returned `NO_CRITERIA` for a question whose marking guide was
+  complete, which told the assessor the opposite of the truth. It now returns
+  `CRITERIA_UNCONFIRMED` with its own message.
+
+- **The Marking criteria check is the plain check it was unless a site requires
+  confirmation.** It no longer presents unconfirmed questions as outstanding work.
+
+### Added
+- **Sharing a question's mark between criteria keeps the proportions the guide wrote.**
+  Where the exact shares land on whole marks, halves or quarters they are used as they are,
+  so four equal criteria on a 10-mark question stay at 2.5 each and 20/30/50 per cent come
+  out as 2, 3 and 5. Otherwise the shares go to two decimals with the remainder on the last
+  criterion. They are deliberately not rounded into whole marks such as 4, 3, 3: that would
+  quietly make one criterion worth more than its equals, which is a change to the marking
+  scheme that nobody made.
+- **The marking card says where each question's criteria came from**, so an assessor who
+  cannot confirm anything still knows how far to trust the breakdown they are approving:
+  confirmed by a named person and when, read from the question's marking guide as written,
+  read but not exactly, or no marking guide at all.
+- **Whoever can confirm criteria is invited to, once.** Where confirmation is not required,
+  the Marking criteria check offers it as an improvement and says plainly that nothing
+  changes until they act. Dismissed once, it stays dismissed for that person. A non-editing
+  teacher, who cannot confirm, is never shown it.
+- **A silent setting with a consequence now says so.** Where learners are not being told
+  their work has been marked, the queue says it once, dismissibly. An administrator gets a
+  link to the setting; everyone else is pointed at their administrator, because sending mail
+  to every learner on the site is not a lever to hand an assessor mid-marking.
+
+### Added
+- **Responsible AI: pause AI marking across the site.** A new setting stops any new AI
+  suggestion being requested, without uninstalling anything. Assessors carry on marking by
+  hand, no credit is spent, and work already approved is untouched. This supports the
+  deployer's duty to be able to suspend use of a high-risk AI system (EU AI Act Art 26(5)).
+  Off unless an administrator turns it on, so upgrading changes nothing.
+- **The Moodle Design System, properly.** Not tokens bolted onto the plugin's own
+  controls: the real components. `@moodlehq/design-system` 5.6.0's token file and the CSS
+  for Alert, Button, Badge, Input, Select, Textarea, Link, Close button, Tooltip, Avatar
+  and Progress bar are generated into `styles.css` by `scripts/build-mds.py`, rescoped from
+  `:root` to the plugin's own containers and prefixed so none of it can reach Moodle's
+  chrome. The plugin's hand-rolled buttons, badges and fields are gone; their markup now
+  carries the real component classes, built by `classes/local/mds.php` so each field gets
+  the whole anatomy the component CSS expects rather than the field class alone. The LMS
+  Labs premium finish sits on top, opted into with `mds-premium` on the plugin root.
+
+  Every button, badge, select, textarea and input on the grading screen is now an MDS
+  component. Noto Sans, Moodle blue, the MDS spacing and radius scales, zero forced
+  overrides, and no accessibility violations under axe-core at WCAG 2.2 AA.
+
+- **The Moodle Design System, applied.** The plugin's colours, type and spacing now come
+  from MDS tokens declared under its own containers: Moodle blue rather than a near-miss
+  blue, Noto Sans, the MDS spacing and radius scales, and the MDS feedback colours. The
+  plugin's own token names are kept and mapped onto them, so the palette is decided in one
+  place and a site or theme that sets the MDS tokens restyles the plugin without another
+  rule changing. Every text and background pair in the interface meets WCAG 2.2 AA at
+  4.5:1 or better.
+- **About the AI that helps mark this quiz**: a collapsed panel on the grading screen
+  saying what the AI reads, that it can be wrong and why, that the assessor decides and is
+  recorded as deciding, and what to do about a suggestion that looks wrong (EU AI Act Art 4,
+  AI literacy). Everyone who can open the grading screen sees it.
+- **Pin the grading rules to one version.** The rules the AI marks by are applied by the
+  grading service, so until now a site took whatever was current and a cohort could be
+  marked one way at the start and another at the end. A site can now name the version it
+  wants, and if the service answers with a different one the card says so and the decision
+  record keeps the version that actually did the marking (EU AI Act Arts 15, 26).
+
+  Empty by default, and an empty pin is not sent at all, so a site that pins nothing makes
+  exactly the request it made before. **The grading service must support the field for a pin
+  to take effect**; until it does, setting it changes nothing except that a mismatch would
+  be reported.
+- **`docs/eu-ai-act.md`**: classification, the dates that apply, the split between what the
+  provider owes and what the organisation running the plugin owes, a matrix of which feature
+  supports which article, draft instructions for use, and an honest list of what the provider
+  has not built yet.
+
+### Changed
+- **The settings page is written in plain sentences.** Labels say what the setting does,
+  descriptions say what happens and then what to do, and the plugin's own vocabulary
+  ("per-criterion breakdown", "holistic", "AI-derived") is gone. `When a question has no
+  marking criteria` is now `When a question has no marking guide at all`, which is the one
+  word that separates the two states that were being confused: a question nobody wrote a
+  guide for, and a question whose guide nobody confirmed.
+
+### Fixed
+- **Text disappearing on a dark Moodle theme.** The container set dark ink without a surface
+  to put it on, so anything sitting directly on it - the title, the subtitle, notices, the
+  footer - was dark text over the theme's dark background. The panels inside carry their own
+  surfaces, which is why it showed up as text going missing rather than a broken page. The
+  container now paints its own canvas. The stylesheet stays light-only by design.
+
+### Fixed (found by testing on a live, seeded Moodle 5.3)
+- **A site that has not been set up yet no longer reads as a failure.** It said "Error:
+  AI Essay Grader is not configured" in an alert titled *Error*, with nowhere to go. It is
+  now a setup notice titled for what it is, with a link to the settings for whoever can
+  change them, and it stays on screen instead of fading after four seconds.
+- **An alert that asks you to do something now carries the way to do it**, and an alert
+  about a state you must act on no longer times out. Transient messages hold for six
+  seconds rather than four, which is short for anything worth reading.
+
+### Fixed (found by a designed test matrix across Moodle 4.5, 5.2 and 5.3)
+- **A marking guide typed as plain lines is read as written again.** A numbered list pasted
+  into the *Information for graders* field without using the editor is stored as HTML whose
+  only structure is its newlines, and HTML treats those as ordinary spaces. The three
+  criteria were therefore read as one run-on line, so a guide an assessor can see plainly in
+  front of them was counted as free text and the response was marked holistically instead of
+  per criterion. This was the behaviour in every release up to 5.0.6; a guide in that shape
+  now reads exactly, with its marks. A real HTML rubric still decides its own structure, so
+  nothing that already read correctly changes. 345 corpus cases covered marked-up rubrics
+  and not one covered this shape; a new family of 28 cases now does.
+- **The response queue no longer makes the page scroll sideways on a phone.** The queue is a
+  wide table and its wrapper scrolled on the grader statistics page but not on the grading
+  report, so at 320px the whole page moved and the learner's name could not be kept in view.
+  The wrapper now scrolls, is reachable from the keyboard and says what it is (WCAG 2.2
+  1.4.10, 2.1.1).
+- **The Marking criteria check summary is a sentence again, not a badge.** As a badge it
+  could not wrap, so one line of prose made the panel 321px wide at phone width. MDS badges
+  hold a short status; this is prose and is styled as prose.
+- **Every remaining control on every surface is a real MDS component.** The criteria
+  editor's fields, the per-criterion mark boxes, the grade dropdown, the review-reason box,
+  the date filters, the documents and previous-attempt disclosures, the expand control, the
+  document delete button, the row status, the language, saved, attempt and Essay Guard
+  markers and the average-time figure. Nine rules that nothing could reach any more were
+  removed from the stylesheet.
+- **Section headings no longer skip a level**, which left a gap in the outline a screen
+  reader reads as a missing heading.
+- **An icon-only document delete button now has a name of its own**, so it is announced as
+  what it does rather than as "button".
+
+### Testing
+- Six suites, run on live, identically seeded Moodle 4.5.16, 5.2.5 and 5.3.1 installs:
+  static conformance over the source (15 checks), a live DOM sweep of every surface and
+  interactive state per role with the confirmation gate off and on (31 states per version),
+  a role-by-action security matrix (99 cells per version), the upgrade path from 5.0.6 with
+  the client's own settings, and a theme, colour-scheme, viewport and 320px-reflow matrix
+  (16 renderings per version). 157 PHPUnit tests, 2,246 assertions, on all three versions.
+  Everything above under "found by a designed test matrix" was found by those suites rather
+  than by eye.
+
+### Upgrade notes
+- The stored `criteria_confirmation` value is cleared for every site upgrading from below
+  this version, restoring what each site had before 5.0.4. Saving the settings page in the
+  5.0.4-5.0.6 window wrote a `1` whether or not the admin intended it, so the stored value
+  could not be trusted to mean a choice. A site that wants the gate turns it back on in one
+  click. Sites installing fresh are unaffected.
+- No database schema changes. AMD rebuilt. `version.php` -> `2026113000`.
+- Follows 5.1.0, and carries everything in it: grading on the site's own AI key is untouched,
+  and a pinned prompt version now travels with that route too, so a site grading on its own
+  key is held to the same rules as one grading on credits.
+
+### Verified on
+Moodle 4.5.16, 5.2.5 and 5.3.1 (PostgreSQL 16 and 17). Six suites: static conformance over
+the source, a live DOM sweep of every surface and state per role with the confirmation gate
+off and on, a role-by-action security matrix, the upgrade path with a client's own settings,
+and a theme, colour-scheme, viewport and 320px-reflow matrix. 157 PHPUnit tests, 2,246
+assertions, on all three versions. The 5.1.0 -> 5.1.1 and 5.0.6 -> 5.1.1 upgrades were run
+with confirmation stored on, comparing every mark, gradebook entry, confirmation and setting
+before and after: per-criterion marking is restored with no administrator action and nothing
+else moves.
+
+## 5.1.0 - 2026-11-26
+
+### Added
+- **Bring your own AI key.** When the site has an LMS Labs BYOK licence and AI Connect (local_aiconfig 1.1.0 or later) sets Text to Moodle AI or an own key, essays are graded on the site itself with the same prompt, rubric rules and feedback format as LMS Labs credits. No credits are used, the credit balance shows as unlimited, and no Client Portal usage is reported for those grades. If the provider fails, the teacher sees a clear message and no credits are spent as a fallback.
+- Privacy metadata for the question and answer sent to the site's own AI provider.
+
+### Known limitation
+- Reference documents uploaded to LMS Labs are only used when grading on credits.
+
 
 ## 5.0.6 - 2026-11-17
 

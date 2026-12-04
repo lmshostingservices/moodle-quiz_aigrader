@@ -1,0 +1,542 @@
+[
+ {
+  "id": "plain-numbered-adds-up",
+  "why": "Three numbered lines with marks adding to the question's mark, typed plainly with no markup: the shape a teacher gets by pasting a list into a field without the editor",
+  "graderinfo": "Marking criteria:\n1. Identifies the hazard (4 marks)\n2. Explains the control (3 marks)\n3. Describes the report (3 marks)",
+  "questiontext": "",
+  "generalfeedback": "",
+  "maxmark": 10,
+  "expect": {
+   "confidence": "certain",
+   "source": "graderinfo",
+   "count": 3,
+   "maxes": [
+    4,
+    3,
+    3
+   ]
+  }
+ },
+ {
+  "id": "plain-numbered-crlf",
+  "why": "The same lines saved from Windows, so each line ends CRLF",
+  "graderinfo": "Marking criteria:\r\n1. Identifies the hazard (4 marks)\r\n2. Explains the control (3 marks)\r\n3. Describes the report (3 marks)",
+  "questiontext": "",
+  "generalfeedback": "",
+  "maxmark": 10,
+  "expect": {
+   "confidence": "certain",
+   "source": "graderinfo",
+   "count": 3,
+   "maxes": [
+    4,
+    3,
+    3
+   ]
+  }
+ },
+ {
+  "id": "plain-numbered-blank-lines",
+  "why": "Plain lines with a blank line between each, as a teacher often types them",
+  "graderinfo": "Marking criteria:\n\n1. Identifies the hazard (4 marks)\n\n2. Explains the control (3 marks)\n\n3. Describes the report (3 marks)",
+  "questiontext": "",
+  "generalfeedback": "",
+  "maxmark": 10,
+  "expect": {
+   "confidence": "certain",
+   "source": "graderinfo",
+   "count": 3,
+   "maxes": [
+    4,
+    3,
+    3
+   ]
+  }
+ },
+ {
+  "id": "plain-hyphen-bullets",
+  "why": "Hyphen bullets rather than numbers, each carrying its marks",
+  "graderinfo": "Marking criteria:\n- Identifies the hazard (4 marks)\n- Explains the control (3 marks)\n- Describes the report (3 marks)",
+  "questiontext": "",
+  "generalfeedback": "",
+  "maxmark": 10,
+  "expect": {
+   "confidence": "certain",
+   "source": "graderinfo",
+   "count": 3,
+   "maxes": [
+    4,
+    3,
+    3
+   ]
+  }
+ },
+ {
+  "id": "plain-marks-in-brackets-only",
+  "why": "Marks given as a bare figure in brackets",
+  "graderinfo": "Marking criteria:\n1. Identifies the hazard (4)\n2. Explains the control (3)\n3. Describes the report (3)",
+  "questiontext": "",
+  "generalfeedback": "",
+  "maxmark": 10,
+  "expect": {
+   "confidence": "certain",
+   "source": "graderinfo",
+   "count": 3,
+   "maxes": [
+    4,
+    3,
+    3
+   ]
+  }
+ },
+ {
+  "id": "plain-marks-square-brackets",
+  "why": "Marks in square brackets, which is how some templates print them",
+  "graderinfo": "Marking criteria:\n1. Identifies the hazard [4 marks]\n2. Explains the control [3 marks]\n3. Describes the report [3 marks]",
+  "questiontext": "",
+  "generalfeedback": "",
+  "maxmark": 10,
+  "expect": {
+   "confidence": "certain",
+   "source": "graderinfo",
+   "count": 3,
+   "maxes": [
+    4,
+    3,
+    3
+   ]
+  }
+ },
+ {
+  "id": "plain-marks-leading",
+  "why": "Marks stated before the criterion, as \"4 marks: ...\"",
+  "graderinfo": "Marking criteria:\n4 marks: Identifies the hazard\n3 marks: Explains the control\n3 marks: Describes the report",
+  "questiontext": "",
+  "generalfeedback": "",
+  "maxmark": 10,
+  "expect": {
+   "confidence": "certain",
+   "source": "graderinfo",
+   "count": 3,
+   "maxes": [
+    4,
+    3,
+    3
+   ]
+  }
+ },
+ {
+  "id": "plain-declared-total-line",
+  "why": "A total line that agrees with the criteria",
+  "graderinfo": "Marking criteria (total 10 marks):\n1. Identifies the hazard (4 marks)\n2. Explains the control (3 marks)\n3. Describes the report (3 marks)",
+  "questiontext": "",
+  "generalfeedback": "",
+  "maxmark": 10,
+  "expect": {
+   "confidence": "certain",
+   "source": "graderinfo",
+   "count": 3,
+   "maxes": [
+    4,
+    3,
+    3
+   ]
+  }
+ },
+ {
+  "id": "plain-declared-total-disagrees",
+  "why": "A total line that contradicts the criteria: something has not been read as written, so this must not be presented as certain",
+  "graderinfo": "Marking criteria (total 12 marks):\n1. Identifies the hazard (4 marks)\n2. Explains the control (3 marks)\n3. Describes the report (3 marks)",
+  "questiontext": "",
+  "generalfeedback": "",
+  "maxmark": 10,
+  "expect": {
+   "not_certain": true
+  }
+ },
+ {
+  "id": "plain-one-line-has-no-marks",
+  "why": "One criterion carries no marks, so the breakdown is incomplete and must not be used as written",
+  "graderinfo": "Marking criteria:\n1. Identifies the hazard (4 marks)\n2. Explains the control\n3. Describes the report (3 marks)",
+  "questiontext": "",
+  "generalfeedback": "",
+  "maxmark": 10,
+  "expect": {
+   "not_certain": true
+  }
+ },
+ {
+  "id": "plain-marks-do-not-add-up",
+  "why": "Marks that add to more than the question's mark",
+  "graderinfo": "Marking criteria:\n1. Describes two procedures (5 marks)\n2. Explains why each exists (5 marks)\n3. Gives an example of each (5 marks)",
+  "questiontext": "",
+  "generalfeedback": "",
+  "maxmark": 10,
+  "expect": {
+   "not_certain": true
+  }
+ },
+ {
+  "id": "plain-no-marks-at-all",
+  "why": "Plain guidance with no marks anywhere: readable guidance, not a rubric",
+  "graderinfo": "Look for the learner identifying the hazard, explaining the control and describing how it is reported.",
+  "questiontext": "",
+  "generalfeedback": "",
+  "maxmark": 10,
+  "expect": {
+   "not_certain": true
+  }
+ },
+ {
+  "id": "plain-single-criterion",
+  "why": "One line only: a single criterion is the whole question, so there is no breakdown to present",
+  "graderinfo": "Marking criteria:\n1. Identifies the hazard (10 marks)",
+  "questiontext": "",
+  "generalfeedback": "",
+  "maxmark": 10,
+  "expect": {
+   "not_certain": true
+  }
+ },
+ {
+  "id": "plain-two-criteria-adds-up",
+  "why": "Two criteria, each marked, adding up: the smallest real breakdown",
+  "graderinfo": "Marking criteria:\n1. Identifies the hazard (6 marks)\n2. Explains the control (4 marks)",
+  "questiontext": "",
+  "generalfeedback": "",
+  "maxmark": 10,
+  "expect": {
+   "confidence": "certain",
+   "source": "graderinfo",
+   "count": 2,
+   "maxes": [
+    6,
+    4
+   ]
+  }
+ },
+ {
+  "id": "plain-trailing-prose",
+  "why": "Marked lines adding up to the question's mark, followed by a note to the assessor. Changed on purpose in 5.1.2: the note is a record about how to mark, not a criterion carried onto a second line, so the criteria are read as written. Before 5.1.2 the unmarked trailing line made the set incomplete and a guide the assessor could read plainly was marked holistically instead",
+  "graderinfo": "Marking criteria:\n1. Identifies the hazard (4 marks)\n2. Explains the control (3 marks)\n3. Describes the report (3 marks)\nAccept any reasonable wording.",
+  "questiontext": "",
+  "generalfeedback": "",
+  "maxmark": 10,
+  "expect": {
+   "confidence": "certain",
+   "source": "graderinfo",
+   "count": 3,
+   "maxes": [
+    4,
+    3,
+    3
+   ]
+  }
+ },
+ {
+  "id": "plain-half-marks",
+  "why": "Half marks, which a competency rubric often uses",
+  "graderinfo": "Marking criteria:\n1. Identifies the hazard (2.5 marks)\n2. Explains the control (2.5 marks)\n3. Describes the report (5 marks)",
+  "questiontext": "",
+  "generalfeedback": "",
+  "maxmark": 10,
+  "expect": {
+   "confidence": "certain",
+   "source": "graderinfo",
+   "count": 3,
+   "maxes": [
+    2.5,
+    2.5,
+    5
+   ]
+  }
+ },
+ {
+  "id": "plain-in-question-text",
+  "why": "Plain marked lines in the question's own text rather than the grader note, under a heading that says they are the marking criteria",
+  "graderinfo": "",
+  "questiontext": "Describe how you would maintain the resources of your work area.\n\nMarking criteria:\n1. Identifies the requirements (4 marks)\n2. Explains the monitoring (3 marks)\n3. Describes the reporting (3 marks)",
+  "generalfeedback": "",
+  "maxmark": 10,
+  "expect": {
+   "confidence": "certain",
+   "source": "questiontext",
+   "count": 3,
+   "maxes": [
+    4,
+    3,
+    3
+   ]
+  }
+ },
+ {
+  "id": "plain-points-not-marks",
+  "why": "Points rather than marks",
+  "graderinfo": "Marking criteria:\n1. Identifies the hazard (4 points)\n2. Explains the control (3 points)\n3. Describes the report (3 points)",
+  "questiontext": "",
+  "generalfeedback": "",
+  "maxmark": 10,
+  "expect": {
+   "confidence": "certain",
+   "source": "graderinfo",
+   "count": 3,
+   "maxes": [
+    4,
+    3,
+    3
+   ]
+  }
+ },
+ {
+  "id": "plain-labels-keep-their-words",
+  "why": "The label stored is the criterion as written, without its number or its marks",
+  "graderinfo": "Marking criteria:\n1. Identifies the hazard (4 marks)\n2. Explains the control (3 marks)\n3. Describes the report (3 marks)",
+  "questiontext": "",
+  "generalfeedback": "",
+  "maxmark": 10,
+  "expect": {
+   "confidence": "certain",
+   "count": 3,
+   "labels_contain": [
+    "Identifies the hazard",
+    "Explains the control",
+    "Describes the report"
+   ],
+   "source": "graderinfo"
+  }
+ },
+ {
+  "id": "plain-tabs-between",
+  "why": "Tabs rather than spaces after the numbering",
+  "graderinfo": "Marking criteria:\n1.\tIdentifies the hazard (4 marks)\n2.\tExplains the control (3 marks)\n3.\tDescribes the report (3 marks)",
+  "questiontext": "",
+  "generalfeedback": "",
+  "maxmark": 10,
+  "expect": {
+   "confidence": "certain",
+   "source": "graderinfo",
+   "count": 3,
+   "maxes": [
+    4,
+    3,
+    3
+   ]
+  }
+ },
+ {
+  "id": "plain-lettered",
+  "why": "Lettered rather than numbered lines",
+  "graderinfo": "Marking criteria:\na) Identifies the hazard (4 marks)\nb) Explains the control (3 marks)\nc) Describes the report (3 marks)",
+  "questiontext": "",
+  "generalfeedback": "",
+  "maxmark": 10,
+  "expect": {
+   "confidence": "certain",
+   "source": "graderinfo",
+   "count": 3,
+   "maxes": [
+    4,
+    3,
+    3
+   ]
+  }
+ },
+ {
+  "id": "plain-empty",
+  "why": "Nothing at all",
+  "graderinfo": "",
+  "questiontext": "",
+  "generalfeedback": "",
+  "maxmark": 10,
+  "expect": {
+   "confidence": "none",
+   "source": "none"
+  }
+ },
+ {
+  "id": "plain-whitespace-only",
+  "why": "Only whitespace and newlines, which is what an emptied field often holds",
+  "graderinfo": "\n\n   \n",
+  "questiontext": "",
+  "generalfeedback": "",
+  "maxmark": 10,
+  "expect": {
+   "confidence": "none",
+   "source": "none"
+  }
+ },
+ {
+  "id": "markup-list-with-source-newlines",
+  "why": "A real HTML list indented across lines: the newlines are the author's indentation, not criteria",
+  "graderinfo": "<ul>\n  <li>Identifies the hazard (4 marks)</li>\n  <li>Explains the control (3 marks)</li>\n  <li>Describes the report (3 marks)</li>\n</ul>",
+  "questiontext": "",
+  "generalfeedback": "",
+  "maxmark": 10,
+  "expect": {
+   "confidence": "certain",
+   "source": "graderinfo",
+   "count": 3,
+   "maxes": [
+    4,
+    3,
+    3
+   ]
+  }
+ },
+ {
+  "id": "markup-paragraphs-with-source-newlines",
+  "why": "Paragraphs on separate source lines",
+  "graderinfo": "<p>Marking criteria:</p>\n<p>1. Identifies the hazard (4 marks)</p>\n<p>2. Explains the control (3 marks)</p>\n<p>3. Describes the report (3 marks)</p>",
+  "questiontext": "",
+  "generalfeedback": "",
+  "maxmark": 10,
+  "expect": {
+   "confidence": "certain",
+   "source": "graderinfo",
+   "count": 3,
+   "maxes": [
+    4,
+    3,
+    3
+   ]
+  }
+ },
+ {
+  "id": "markup-br-separated-with-source-newlines",
+  "why": "Breaks between criteria, with the source wrapped across lines as an editor saves it",
+  "graderinfo": "Marking criteria:<br>\n1. Identifies the hazard (4 marks)<br>\n2. Explains the control (3 marks)<br>\n3. Describes the report (3 marks)",
+  "questiontext": "",
+  "generalfeedback": "",
+  "maxmark": 10,
+  "expect": {
+   "confidence": "certain",
+   "source": "graderinfo",
+   "count": 3,
+   "maxes": [
+    4,
+    3,
+    3
+   ]
+  }
+ },
+ {
+  "id": "markup-table-with-source-newlines",
+  "why": "A two-column table of criteria and marks, pretty-printed across lines",
+  "graderinfo": "<table>\n<tr><td>Identifies the hazard</td><td>4 marks</td></tr>\n<tr><td>Explains the control</td><td>3 marks</td></tr>\n<tr><td>Describes the report</td><td>3 marks</td></tr>\n</table>",
+  "questiontext": "",
+  "generalfeedback": "",
+  "maxmark": 10,
+  "expect": {
+   "confidence": "certain",
+   "source": "graderinfo",
+   "count": 3,
+   "maxes": [
+    4,
+    3,
+    3
+   ]
+  }
+ },
+ {
+  "id": "plain-cjk-marks",
+  "why": "Marks written with full-width brackets, as typed in Chinese",
+  "graderinfo": "\u8bc4\u5206\u6807\u51c6\uff1a\n1. \u8bc6\u522b\u5371\u9669\uff084\u5206\uff09\n2. \u89e3\u91ca\u63a7\u5236\u63aa\u65bd\uff083\u5206\uff09\n3. \u63cf\u8ff0\u62a5\u544a\u6d41\u7a0b\uff083\u5206\uff09",
+  "questiontext": "",
+  "generalfeedback": "",
+  "maxmark": 10,
+  "expect": {
+   "confidence": "certain",
+   "source": "graderinfo",
+   "count": 3,
+   "maxes": [
+    4,
+    3,
+    3
+   ]
+  }
+ },
+ {
+  "id": "plain-trailing-note-nb",
+  "why": "The same note written as an N.B. line. Any opening that marks a line as an instruction to the marker counts, not just Accept",
+  "graderinfo": "Marking criteria:\n1. Identifies the hazard (4 marks)\n2. Explains the control (3 marks)\n3. Describes the report (3 marks)\nNote: wording may vary.",
+  "questiontext": "",
+  "generalfeedback": "",
+  "maxmark": 10,
+  "expect": {
+   "confidence": "certain",
+   "source": "graderinfo",
+   "count": 3,
+   "maxes": [
+    4,
+    3,
+    3
+   ]
+  }
+ },
+ {
+  "id": "plain-trailing-continuation",
+  "why": "A trailing line that reads as the description continuing, not as an instruction to the marker. The criterion as read would not be the criterion as written, so the set still goes for review: this is the line that keeps the 5.1.2 change narrow",
+  "graderinfo": "Marking criteria:\n1. Identifies the hazard (4 marks)\n2. Explains the control (3 marks)\n3. Describes the report (3 marks)\nMust reference the Act by name.",
+  "questiontext": "",
+  "generalfeedback": "",
+  "maxmark": 10,
+  "expect": {
+   "not_certain": true
+  }
+ },
+ {
+  "id": "plain-note-between-criteria",
+  "why": "A note in the middle of the list, not at the end. It sits beside criteria on both sides, so which criterion it belongs to cannot be read and the set goes for review",
+  "graderinfo": "Marking criteria:\n1. Identifies the hazard (4 marks)\nAccept any reasonable wording.\n2. Explains the control (3 marks)\n3. Describes the report (3 marks)",
+  "questiontext": "",
+  "generalfeedback": "",
+  "maxmark": 10,
+  "expect": {
+   "not_certain": true
+  }
+ },
+ {
+  "id": "plain-note-after-unmarked-criterion",
+  "why": "A trailing note where an earlier criterion carries no marks. The gap is a different problem and is untouched by the 5.1.2 change",
+  "graderinfo": "Marking criteria:\n1. Identifies the hazard\n2. Explains the control (3 marks)\n3. Describes the report (3 marks)\nAccept any reasonable wording.",
+  "questiontext": "",
+  "generalfeedback": "",
+  "maxmark": 10,
+  "expect": {
+   "not_certain": true
+  }
+ },
+ {
+  "id": "plain-note-marks-do-not-add-up",
+  "why": "A trailing note above marks that do not reach the question's mark. The note is set aside, and the total still does not add up, so the set goes for review",
+  "graderinfo": "Marking criteria:\n1. Identifies the hazard (4 marks)\n2. Explains the control (2 marks)\nAccept any reasonable wording.",
+  "questiontext": "",
+  "generalfeedback": "",
+  "maxmark": 10,
+  "expect": {
+   "not_certain": true
+  }
+ },
+ {
+  "id": "plain-trailing-note-as-list-item",
+  "why": "The note typed as the next numbered line. A list that contains an instruction to the marker goes for review, as it did before 5.1.2: the change is about prose after the list, not about lines inside it",
+  "graderinfo": "Marking criteria:\n1. Identifies the hazard (4 marks)\n2. Explains the control (3 marks)\n3. Describes the report (3 marks)\n4. Accept any reasonable wording.",
+  "questiontext": "",
+  "generalfeedback": "",
+  "maxmark": 10,
+  "expect": {
+   "not_certain": true
+  }
+ },
+ {
+  "id": "plain-trailing-note-with-marks",
+  "why": "A trailing line that opens like a note but carries marks of its own. It is a criterion, and the set no longer adds up, so it goes for review",
+  "graderinfo": "Marking criteria:\n1. Identifies the hazard (4 marks)\n2. Explains the control (3 marks)\n3. Describes the report (3 marks)\nAccept a named regulator (2 marks).",
+  "questiontext": "",
+  "generalfeedback": "",
+  "maxmark": 10,
+  "expect": {
+   "not_certain": true
+  }
+ }
+]

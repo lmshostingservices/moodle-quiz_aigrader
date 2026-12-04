@@ -364,13 +364,34 @@ function xmldb_quiz_aigrader_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026102705, 'quiz', 'aigrader');
     }
 
-    if ($oldversion < 2026112502) {
-        // The API key is now stored encrypted. Encrypt a key saved by an earlier release.
+    if ($oldversion < 2026112900) {
+        // Version 5.0.7: an unconfirmed question marks against its author's guidance again.
+        //
+        // In 5.0.4 to 5.0.6 criteria_confirmation defaulted to on AND an unset value counted
+        // as on, so upgrading a running site held every question back from per-criterion
+        // marking until an assessor confirmed it, question by question, across quizzes that
+        // were already open to students. Nobody asked for that and nothing warned about it.
+        // From this version an unconfirmed question marks the way it did before the criteria
+        // check existed, and requiring confirmation is something a site turns on.
+        //
+        // The stored value cannot be trusted to mean a choice: saving the settings page in
+        // that window wrote a 1 whether or not the admin had any view about it. So the value
+        // is cleared here for every site upgrading from before this version, which restores
+        // what each of them had before 5.0.4. A site that wants the gate turns it back on in
+        // one click, and the release notes say so. Sites installing fresh get the new default
+        // and are never touched by this.
+        unset_config('criteria_confirmation', 'quiz_aigrader');
+
+        upgrade_plugin_savepoint(true, 2026112900, 'quiz', 'aigrader');
+    }
+
+    if ($oldversion < 2026120400) {
+        // Version 5.3.0: the API key is now stored encrypted. Encrypt a key saved by an earlier release.
         $key = trim((string)get_config('quiz_aigrader', 'apikey'));
         if ($key !== '' && !\quiz_aigrader\local\service_url::is_encrypted($key)) {
             set_config('apikey', \core\encryption::encrypt($key), 'quiz_aigrader');
         }
-        upgrade_plugin_savepoint(true, 2026112502, 'quiz', 'aigrader');
+        upgrade_plugin_savepoint(true, 2026120400, 'quiz', 'aigrader');
     }
 
     return true;

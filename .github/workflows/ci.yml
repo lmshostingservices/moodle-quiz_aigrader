@@ -60,11 +60,13 @@ jobs:
           - {php: '8.3', moodle-branch: 'MOODLE_502_STABLE', database: mariadb}
           - {php: '8.4', moodle-branch: 'MOODLE_502_STABLE', database: pgsql}
           - {php: '8.4', moodle-branch: 'MOODLE_502_STABLE', database: mariadb}
-          # Moodle 5.3 development is main; retain PostgreSQL 17 / MariaDB 11.4.
+          # 5.3 is inside the declared supported range, so it is tested by name; 'main' is
+          # the next development version, not 5.3.
           - {php: '8.3', moodle-branch: 'MOODLE_503_STABLE', database: pgsql}
           - {php: '8.3', moodle-branch: 'MOODLE_503_STABLE', database: mariadb}
           - {php: '8.4', moodle-branch: 'MOODLE_503_STABLE', database: pgsql}
           - {php: '8.4', moodle-branch: 'MOODLE_503_STABLE', database: mariadb}
+          # main is the next development version (6.0dev); retain PostgreSQL 17 / MariaDB 11.4.
           - {php: '8.3', moodle-branch: 'main', database: pgsql}
           - {php: '8.3', moodle-branch: 'main', database: mariadb}
           - {php: '8.4', moodle-branch: 'main', database: pgsql}

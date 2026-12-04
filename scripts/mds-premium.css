@@ -1,0 +1,134 @@
+
+/* ---------------------------------------------------------------
+   MDS Premium: the LMS Labs premium finish over the Moodle Design System.
+
+   MDS decides what a component is; this decides how it feels. Every token name,
+   variant, size, state and component height is MDS's. What changes is surface,
+   border, shadow, focus halo and motion. Opted into with .mds-premium on the
+   plugin's root container, so it cannot reach the rest of a Moodle site.
+
+   Loaded after the generated MDS layer above. No forced overrides.
+   --------------------------------------------------------------- */
+.aigrader-container.mds-premium,
+.aigrader-report-container.mds-premium {
+    --lx-ring: 0 0 0 3px rgba(15, 108, 191, 0.22);
+    --lx-ring-danger: 0 0 0 3px rgba(202, 49, 32, 0.2);
+    --lx-shadow-xs: 0 1px 2px rgba(16, 24, 40, 0.06);
+    --lx-shadow-sm: 0 1px 2px rgba(16, 24, 40, 0.06), 0 1px 3px rgba(16, 24, 40, 0.08);
+    --lx-shadow-md: 0 4px 8px -2px rgba(16, 24, 40, 0.08), 0 2px 4px -2px rgba(16, 24, 40, 0.05);
+    --lx-shadow-lg: 0 12px 24px -6px rgba(16, 24, 40, 0.14), 0 4px 8px -4px rgba(16, 24, 40, 0.06);
+    --lx-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    --lx-ease: cubic-bezier(0.2, 0, 0, 1);
+    --lx-fast: 150ms;
+    --lx-base: 200ms;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+}
+
+/* Focus: the MDS outline kept, with a soft halo over it. */
+.aigrader-container.mds-premium :is(.mds-btn.btn, .mds-link):focus-visible {
+    box-shadow: var(--lx-ring);
+}
+
+/* Buttons: medium weight, a crisp edge on fills, and a half-pixel press. */
+.aigrader-container.mds-premium .mds-btn.btn {
+    font-weight: var(--mds-font-weight-medium);
+    transition: background-color var(--lx-fast) var(--lx-ease),
+        border-color var(--lx-fast) var(--lx-ease),
+        color var(--lx-fast) var(--lx-ease),
+        box-shadow var(--lx-fast) var(--lx-ease),
+        transform var(--lx-fast) var(--lx-ease);
+}
+
+.aigrader-container.mds-premium .mds-btn.btn:active:not(:disabled) {
+    transform: translateY(0.5px);
+}
+
+.aigrader-container.mds-premium
+.mds-btn.btn:not(.btn-secondary, .btn-ghost, .btn-outline-primary, .btn-outline-secondary, .btn-outline-danger):not(:disabled) {
+    box-shadow: var(--lx-shadow-xs), var(--lx-highlight), inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+}
+
+/* Secondary becomes a white surface button with a border: the MDS grey fill reads dated. */
+.aigrader-container.mds-premium .mds-btn.btn.btn-secondary {
+    background-color: var(--mds-bg-surface-default);
+    color: var(--mds-text-default);
+    box-shadow: var(--lx-shadow-xs), inset 0 0 0 1px var(--mds-border-interactive-secondary-default);
+}
+
+.aigrader-container.mds-premium .mds-btn.btn.btn-secondary:hover {
+    background-color: var(--mds-bg-surface-subtle);
+    box-shadow: var(--lx-shadow-xs), inset 0 0 0 1px var(--mds-border-interactive-secondary-hover);
+}
+
+.aigrader-container.mds-premium .mds-btn.btn.btn-secondary:active {
+    background-color: var(--mds-bg-surface-strong);
+}
+
+.aigrader-container.mds-premium .mds-btn.btn.btn-ghost {
+    color: var(--mds-text-subtle);
+}
+
+.aigrader-container.mds-premium .mds-btn.btn.btn-ghost:hover {
+    background-color: var(--mds-bg-surface-strong);
+    color: var(--mds-text-default);
+}
+
+.aigrader-container.mds-premium .mds-btn.btn.btn-outline-secondary {
+    color: var(--mds-text-default);
+}
+
+.aigrader-container.mds-premium .mds-btn.btn.btn-outline-secondary:hover {
+    background-color: var(--mds-bg-surface-subtle);
+    border-color: var(--mds-border-interactive-secondary-hover);
+}
+
+.aigrader-container.mds-premium .mds-btn.btn.btn-danger:focus-visible,
+.aigrader-container.mds-premium .mds-btn.btn.btn-outline-danger:focus-visible {
+    box-shadow: var(--lx-ring-danger);
+}
+
+/* Fields: a subtle shadow, a darker border on hover, and a soft halo on focus. */
+.aigrader-container.mds-premium .mds-input .mds-input-field-wrapper,
+.aigrader-container.mds-premium .mds-select .mds-select-field,
+.aigrader-container.mds-premium .mds-textarea .mds-textarea-field {
+    box-shadow: var(--lx-shadow-xs);
+    transition: border-color var(--lx-fast) var(--lx-ease),
+        box-shadow var(--lx-fast) var(--lx-ease),
+        background-color var(--lx-fast) var(--lx-ease);
+}
+
+.aigrader-container.mds-premium .mds-input .mds-input-field-wrapper:focus-within,
+.aigrader-container.mds-premium .mds-select .mds-select-field:focus,
+.aigrader-container.mds-premium .mds-textarea .mds-textarea-field:focus {
+    box-shadow: var(--lx-ring);
+}
+
+/* Feedback and identity. */
+.aigrader-container.mds-premium .mds-alert {
+    border-radius: var(--mds-border-radius-lg);
+    box-shadow: var(--lx-shadow-xs);
+}
+
+.aigrader-container.mds-premium .mds-alert-title {
+    font-weight: var(--mds-font-weight-semibold);
+}
+
+.aigrader-container.mds-premium .mds-badge[class]:not(.mds-badge--subtle) {
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.06);
+}
+
+.aigrader-container.mds-premium .mds-link[class] {
+    text-underline-offset: 3px;
+    transition: color var(--lx-fast) var(--lx-ease);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .aigrader-container.mds-premium *,
+    .aigrader-container.mds-premium *::before,
+    .aigrader-container.mds-premium *::after {
+        animation: none;
+        transition: none;
+    }
+}

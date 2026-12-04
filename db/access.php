@@ -51,6 +51,21 @@ $capabilities = [
     // to a question, in every group. That is setting the marking scheme rather than marking,
     // so by default it belongs to those who can change the quiz itself: editing teachers and
     // managers. For custom roles the permission is cloned from mod/quiz:manage.
+    // Reading the grading statistics: who approved how much, how often a person changed
+    // what the AI suggested, and how long they spent. This is the evidence that human
+    // oversight is real rather than a rubber stamp, so the organisation running the
+    // plugin has to be able to see it (EU AI Act Arts 14 and 26). It used to need
+    // moodle/site:config, which in an RTO usually belongs to the IT provider rather
+    // than to the person accountable for assessment validity.
+    'quiz/aigrader:viewgraderreport' => [
+        'riskbitmask' => RISK_PERSONAL,
+        'captype' => 'read',
+        'contextlevel' => CONTEXT_SYSTEM,
+        'archetypes' => [
+            'manager' => CAP_ALLOW,
+        ],
+    ],
+
     'quiz/aigrader:confirmcriteria' => [
         'riskbitmask' => RISK_XSS,
         'captype' => 'write',

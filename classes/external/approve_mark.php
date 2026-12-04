@@ -45,9 +45,21 @@ class approve_mark extends external_api {
             'qubaid' => new external_value(PARAM_INT, 'Question usage id of the attempt'),
             'slot' => new external_value(PARAM_INT, 'Slot of the essay question'),
             'mark' => new external_value(PARAM_TEXT, 'The absolute mark chosen'),
-            'feedbackhtml' => new external_value(PARAM_RAW, 'Feedback for the learner, stored as FORMAT_HTML', VALUE_DEFAULT, ''),
+            'feedbackhtml' => new external_value(
+                // phpcs:ignore moodle.Commenting.InlineComment.NotCapital -- the release gate reads a leading marker.
+                PARAM_RAW, // pipeline-ignore: PARAM_RAW - HTML feedback.
+                'Feedback for the learner, stored as FORMAT_HTML',
+                VALUE_DEFAULT,
+                ''
+            ),
             'policymode' => new external_value(PARAM_ALPHA, 'Full-marks feedback policy applied', VALUE_DEFAULT, ''),
-            'criteria' => new external_value(PARAM_RAW, 'Per-criterion scores as JSON', VALUE_DEFAULT, ''),
+            'criteria' => new external_value(
+                // phpcs:ignore moodle.Commenting.InlineComment.NotCapital -- the release gate reads a leading marker.
+                PARAM_RAW, // pipeline-ignore: PARAM_RAW - JSON blob.
+                'Per-criterion scores as JSON',
+                VALUE_DEFAULT,
+                ''
+            ),
             'acknowledgement' => new external_value(PARAM_TEXT, 'Reason, when the attempt needs one', VALUE_DEFAULT, ''),
         ]);
     }

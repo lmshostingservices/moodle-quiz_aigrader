@@ -119,7 +119,10 @@ $graderid = $chosengrader >= 0 ? $chosengrader : $savedgrader;
 // the browser before the file headers, so it must do its own access checks first.
 require_login();
 $systemcontext = context_system::instance();
-require_capability('moodle/site:config', $systemcontext);
+// Readable by whoever the site has made responsible for assessment, not only by whoever
+// administers the server. A site admin holds this capability through the manager
+// archetype and the usual admin override, so nothing is taken away.
+require_capability('quiz/aigrader:viewgraderreport', $systemcontext);
 
 // Remember the choice for next time, but only when the user actually made one, and never
 // from a download URL: fetching an export should not rewrite the saved view. Saving is a
@@ -356,14 +359,30 @@ if (!empty($download)) {
     }
 }
 
-// Standard admin external page setup for the HTML view. This registers the page against
-// the admin tree entry declared in settings.php and handles login, capability, layout,
-// title, heading and navigation for us.
-admin_externalpage_setup('quiz_aigrader_activity_report', '', [
+// Page setup.
+//
+// Moodle only loads a quiz report plugin's settings.php for someone who holds
+// moodle/site:config, so the admin tree entry this page is registered against does not
+// exist for anyone else and admin_externalpage_setup() answers "Access denied". The
+// people who most need these figures - whoever the RTO has made accountable for
+// assessment, holding quiz/aigrader:viewgraderreport - are usually not the Moodle
+// administrator, so the page stands on its own for them and keeps the familiar admin
+// framing for administrators (EU AI Act Arts 14 and 26: the deployer has to be able to
+// see how often a person changed what the AI suggested).
+$pageparams = [
     'startdate' => $startdate,
     'enddate' => $enddate,
     'graderid' => $graderid,
-]);
+];
+if (has_capability('moodle/site:config', $systemcontext)) {
+    admin_externalpage_setup('quiz_aigrader_activity_report', '', $pageparams);
+} else {
+    $PAGE->set_context($systemcontext);
+    $PAGE->set_url(new moodle_url('/mod/quiz/report/aigrader/grader_report.php', $pageparams));
+    $PAGE->set_pagelayout('report');
+    $PAGE->set_title(get_string('grader_report', 'quiz_aigrader'));
+    $PAGE->set_heading(get_string('grader_report', 'quiz_aigrader'));
+}
 
 $baseurl = new moodle_url('/mod/quiz/report/aigrader/grader_report.php', [
     'startdate' => $startdate,
@@ -434,7 +453,7 @@ $totals = service::get_grader_totals($startdate, $enddate, $graderid);
 
 echo $OUTPUT->header();
 
-echo html_writer::start_div(\quiz_aigrader\local\design::root_classes('aigrader-report-container'));
+echo html_writer::start_div('aigrader-report-container mds-premium');
 
 echo html_writer::tag('h2', get_string('grader_report', 'quiz_aigrader'), ['class' => 'aigrader-report-title']);
 echo html_writer::tag('p', get_string('grader_report_desc', 'quiz_aigrader'), ['class' => 'aigrader-report-desc']);
@@ -452,33 +471,29 @@ echo html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'sesskey', '
 echo html_writer::start_div('aigrader-filter-row');
 
 echo html_writer::start_div('aigrader-filter-field');
-echo html_writer::tag(
-    'label',
+echo \quiz_aigrader\local\mds::input(
+    'startdate',
     get_string('startdate', 'quiz_aigrader'),
-    ['for' => 'startdate', 'class' => 'aigrader-filter-label']
+    [
+        'type' => 'date',
+        'name' => 'startdatetext',
+        'value' => quiz_aigrader_format_report_date($startdate),
+        'class' => 'aigrader-filter-control',
+    ]
 );
-echo html_writer::empty_tag('input', [
-    'type' => 'date',
-    'id' => 'startdate',
-    'name' => 'startdatetext',
-    'value' => quiz_aigrader_format_report_date($startdate),
-    'class' => 'aigrader-filter-control',
-]);
 echo html_writer::end_div();
 
 echo html_writer::start_div('aigrader-filter-field');
-echo html_writer::tag(
-    'label',
+echo \quiz_aigrader\local\mds::input(
+    'enddate',
     get_string('enddate', 'quiz_aigrader'),
-    ['for' => 'enddate', 'class' => 'aigrader-filter-label']
+    [
+        'type' => 'date',
+        'name' => 'enddatetext',
+        'value' => quiz_aigrader_format_report_date($enddate),
+        'class' => 'aigrader-filter-control',
+    ]
 );
-echo html_writer::empty_tag('input', [
-    'type' => 'date',
-    'id' => 'enddate',
-    'name' => 'enddatetext',
-    'value' => quiz_aigrader_format_report_date($enddate),
-    'class' => 'aigrader-filter-control',
-]);
 echo html_writer::end_div();
 
 $graders = service::get_graders();
@@ -488,22 +503,20 @@ foreach ($graders as $grader) {
 }
 
 echo html_writer::start_div('aigrader-filter-field');
-echo html_writer::tag(
-    'label',
+echo \quiz_aigrader\local\mds::select(
+    'graderid',
     get_string('grader', 'quiz_aigrader'),
-    ['for' => 'graderid', 'class' => 'aigrader-filter-label']
+    $graderoptions,
+    (string)$graderid,
+    ['name' => 'graderid', 'class' => 'aigrader-filter-control aigrader-filter-select']
 );
-echo html_writer::select($graderoptions, 'graderid', $graderid, false, [
-    'id' => 'graderid',
-    'class' => 'aigrader-filter-control aigrader-filter-select ' . \quiz_aigrader\local\design::select_class(),
-]);
 echo html_writer::end_div();
 
 echo html_writer::start_div('aigrader-filter-action');
 echo html_writer::empty_tag('input', [
     'type' => 'submit',
     'value' => get_string('filter', 'quiz_aigrader'),
-    'class' => 'aigrader-btn-submit mds-btn btn btn-secondary mds-btn--size-lg',
+    'class' => 'mds-btn btn btn-primary mds-btn--size-md aigrader-btn-submit',
 ]);
 echo html_writer::end_div();
 
@@ -515,15 +528,15 @@ echo html_writer::start_div('aigrader-download-row');
 $csvurl = new moodle_url($baseurl, ['download' => 'csv']);
 echo html_writer::link(
     $csvurl,
-    '<i class="fa-solid fa-file-csv" aria-hidden="true"></i> ' . get_string('download_csv', 'quiz_aigrader'),
-    ['class' => 'aigrader-btn-download mds-btn btn btn-secondary mds-btn--size-md']
+    get_string('download_csv', 'quiz_aigrader'),
+    ['class' => 'mds-btn btn btn-secondary mds-btn--size-md aigrader-btn-download']
 );
 
 $pdfurl = new moodle_url($baseurl, ['download' => 'pdf']);
 echo html_writer::link(
     $pdfurl,
-    '<i class="fa-solid fa-file-pdf" aria-hidden="true"></i> ' . get_string('download_pdf', 'quiz_aigrader'),
-    ['class' => 'aigrader-btn-download mds-btn btn btn-secondary mds-btn--size-md']
+    get_string('download_pdf', 'quiz_aigrader'),
+    ['class' => 'mds-btn btn btn-primary mds-btn--size-md aigrader-btn-download aigrader-btn-download-primary']
 );
 
 echo html_writer::end_div();
@@ -749,9 +762,13 @@ if (empty($data)) {
         echo html_writer::tag(
             'td',
             $avgperq > 0
-                ? html_writer::tag('span', $avgperqformatted, [
-                    'class' => 'aigrader-time-pill mds-badge badge mds-badge--success mds-badge--subtle',
-                ])
+                ? \quiz_aigrader\local\mds::badge(
+                    $avgperqformatted,
+                    'secondary',
+                    true,
+                    true,
+                    'aigrader-time-pill'
+                )
                 : $avgperqformatted,
             ['class' => 'aigrader-report-td aigrader-report-td-right']
         );
@@ -780,36 +797,31 @@ echo html_writer::start_div('aigrader-panel');
 echo html_writer::start_div('aigrader-form-grid');
 
 echo html_writer::start_div('aigrader-form-field');
-echo html_writer::tag(
-    'label',
-    get_string('frequency', 'quiz_aigrader'),
-    ['for' => 'frequency', 'class' => 'aigrader-filter-label']
-);
 $freqoptions = [
     'daily' => get_string('daily', 'quiz_aigrader'),
     'weekly' => get_string('weekly', 'quiz_aigrader'),
     'monthly' => get_string('monthly', 'quiz_aigrader'),
 ];
-echo html_writer::select($freqoptions, 'frequency', $schedule ? $schedule->frequency : 'weekly', false, [
-    'id' => 'frequency',
-    'class' => 'aigrader-filter-control aigrader-frequency-select ' . \quiz_aigrader\local\design::select_class(),
-]);
+echo \quiz_aigrader\local\mds::select(
+    'frequency',
+    get_string('frequency', 'quiz_aigrader'),
+    $freqoptions,
+    $schedule ? $schedule->frequency : 'weekly',
+    ['name' => 'frequency', 'class' => 'aigrader-filter-control aigrader-frequency-select']
+);
 echo html_writer::end_div();
 
 echo html_writer::start_div('aigrader-form-field');
-echo html_writer::tag(
-    'label',
+echo \quiz_aigrader\local\mds::input(
+    'recipients',
     get_string('cc_recipients', 'quiz_aigrader'),
-    ['for' => 'recipients', 'class' => 'aigrader-filter-label']
+    [
+        'name' => 'recipients',
+        'value' => $schedule ? $schedule->recipients : '',
+        'placeholder' => get_string('cc_recipients_placeholder', 'quiz_aigrader'),
+        'class' => 'aigrader-filter-control',
+    ]
 );
-echo html_writer::empty_tag('input', [
-    'type' => 'text',
-    'id' => 'recipients',
-    'name' => 'recipients',
-    'value' => $schedule ? $schedule->recipients : '',
-    'placeholder' => get_string('cc_recipients_placeholder', 'quiz_aigrader'),
-    'class' => 'aigrader-filter-control',
-]);
 echo html_writer::tag(
     'small',
     get_string('cc_recipients_help', 'quiz_aigrader'),
@@ -818,17 +830,11 @@ echo html_writer::tag(
 echo html_writer::end_div();
 
 echo html_writer::start_div('aigrader-checkbox-field');
-echo html_writer::empty_tag('input', [
-    'type' => 'checkbox',
-    'name' => 'enabled',
-    'id' => 'enabled',
-    'value' => '1',
-    'class' => 'aigrader-checkbox',
-] + ($schedule && $schedule->enabled ? ['checked' => 'checked'] : []));
-echo html_writer::tag(
-    'label',
+echo \quiz_aigrader\local\mds::checkbox(
+    'enabled',
+    'enabled',
     get_string('enable_schedule', 'quiz_aigrader'),
-    ['for' => 'enabled', 'class' => 'aigrader-checkbox-label']
+    (bool)($schedule && $schedule->enabled)
 );
 echo html_writer::end_div();
 
@@ -838,7 +844,7 @@ echo html_writer::start_div('aigrader-submit-row');
 echo html_writer::empty_tag('input', [
     'type' => 'submit',
     'value' => get_string('save_schedule', 'quiz_aigrader'),
-    'class' => 'aigrader-btn-submit mds-btn btn btn-primary mds-btn--size-md',
+    'class' => 'mds-btn btn btn-primary mds-btn--size-md aigrader-btn-submit',
 ]);
 
 if ($schedule && $schedule->enabled && $schedule->nextrun) {

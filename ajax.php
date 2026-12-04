@@ -369,10 +369,17 @@ try {
             exit;
         }
         if (!$siteid || !$apikey) {
+            // Not an error: a site that has not been set up yet. It is said as a setup
+            // step, with somewhere to go, rather than as a failure, because on a fresh
+            // install this is the first thing anyone sees.
             echo json_encode([
                 'ok' => false,
                 'credits' => null,
+                'error_code' => 'NOT_CONFIGURED',
                 'message' => get_string('notconfigured', 'quiz_aigrader'),
+                'setupurl' => has_capability('moodle/site:config', context_system::instance())
+                    ? (new moodle_url('/admin/settings.php', ['section' => 'quiz_aigrader']))->out(false)
+                    : null,
             ]);
             exit;
         }
@@ -471,6 +478,7 @@ try {
                 'ok' => false,
                 'message' => get_string('error_aipaused', 'quiz_aigrader'),
                 'error_code' => 'AI_PAUSED',
+                'aipaused' => true,
             ]);
             exit;
         }
@@ -670,11 +678,22 @@ try {
             $rubriccriteria = $resolved['criteria'];
             $criterialimits = \quiz_aigrader\local\criteria::limits();
             $criteriapolicy = \quiz_aigrader\local\criteria::policy();
-            if ($resolved['confidence'] === \quiz_aigrader\local\criteria::CERTAIN && !$unconfirmed) {
-                $criteriamode = 'rubric';
-            } else if ($unconfirmed) {
+            // How well the question's own guidance could be read decides the mode. Whether a
+            // person has confirmed it is a separate question, asked only below and only on a
+            // site that requires confirmation; before 5.0.7 it was asked here, second, where
+            // it overrode all three content states and left nocriteria_policy inert for every
+            // question that had guidance but no confirmation.
+            $strict = \quiz_aigrader\local\confirmed::strict();
+            // Held back by the gate: this question is unconfirmed AND this site requires
+            // confirmation before criteria may drive a breakdown. On a site that does not
+            // require it, an unconfirmed question is marked against its author's guidance
+            // like any other, so nothing below may treat it as held back.
+            $gated = \quiz_aigrader\local\confirmed::gated($resolved['confirmation']);
+            if ($gated) {
                 // Criteria nobody has confirmed never drive the breakdown: one overall mark.
                 $criteriamode = 'holistic';
+            } else if ($resolved['confidence'] === \quiz_aigrader\local\criteria::CERTAIN) {
+                $criteriamode = 'rubric';
             } else if ($resolved['confidence'] === \quiz_aigrader\local\criteria::UNCERTAIN) {
                 $criteriamode = 'extract';
             } else if ($criteriapolicy === \quiz_aigrader\local\criteria::POLICY_INFER) {
@@ -685,8 +704,12 @@ try {
 
             // A site that marks only against written criteria: no suggestion, and no charge,
             // for a question with no marking guidance. The assessor marks it by hand.
-            if ($unconfirmed && $criteriapolicy === \quiz_aigrader\local\criteria::POLICY_MANUAL) {
-                // A site that marks only against criteria: these are not confirmed yet.
+            // A site that requires confirmation, set to mark by hand, with a question nobody
+            // has confirmed. This is NOT the same as the question having no guidance, and it
+            // no longer reports itself as such: before 5.0.7 it returned NO_CRITERIA for a
+            // question whose marking guide was complete and well written, which told the
+            // assessor the opposite of the truth and sent them looking for a missing guide.
+            if ($gated && $criteriapolicy === \quiz_aigrader\local\criteria::POLICY_MANUAL) {
                 echo json_encode([
                     'ok' => false,
                     'message' => get_string(
@@ -694,8 +717,8 @@ try {
                             ? 'error_criteriastale' : 'error_criteriaunconfirmed',
                         'quiz_aigrader'
                     ),
-                    'error_code' => 'NO_CRITERIA',
-                    'nocriteria' => true,
+                    'error_code' => 'CRITERIA_UNCONFIRMED',
+                    'criteriaunconfirmed' => true,
                 ]);
                 exit;
             }
@@ -712,13 +735,13 @@ try {
                 exit;
             }
 
-            // Language: prefer the explicit parameter, fall back to the user's Moodle language.
-            $language = optional_param('language', '', PARAM_ALPHANUMEXT);
-            if (empty($language)) {
-                // Auto-detect from the Moodle user's current language setting and convert
-                // Moodle language codes to the standard format (e.g. 'en_au' -> 'en-AU').
-                $language = str_replace('_', '-', current_language());
-            }
+            // Language: what the quiz asked for, else the site default, else - where the site
+            // follows the learner - the learner's own language. This used current_language(),
+            // the assessor's interface language, and never read the site default at all.
+            $language = \quiz_aigrader\local\language::resolve(
+                optional_param('language', '', PARAM_ALPHANUMEXT),
+                $attemptrec ? (int)$attemptrec->userid : 0
+            );
 
             // Whether this is a re-grade, and so free, is decided by the server.
             //
@@ -746,6 +769,9 @@ try {
                 'regrade' => $regrade ? true : false,
                 'metadata' => ['qubaid' => $qubaid, 'slot' => $slot, 'quizId' => $quiz->id],
                 'graderInfo' => $graderinfo,
+            // The grading rules this site is pinned to. Dropped below when empty, so a site
+            // that has pinned nothing sends exactly what it sent before.
+            'promptVersion' => (string)get_config('quiz_aigrader', 'promptversion'),
                 // The rubric split into discrete criteria. The assessor writes them as a
                 // list in "Information for graders"; until 4.4.0 strip_tags() ran that list
                 // into a single sentence before it was sent, so there was nothing for the
@@ -757,9 +783,12 @@ try {
                 // plugin's own reading is in criteriaCandidates, as a hint only), 'infer'
                 // (derive criteria from the question first) or 'holistic' (one overall mark).
                 'criteriaSource' => $resolved['source'],
-                // Nothing nobody confirmed is sent as criteria: an unconfirmed question is
-                // marked overall against its guidance, not against the plugin's proposal.
-                'criteriaCandidates' => $unconfirmed ? [] : array_map(function ($c) {
+                // Nothing the gate is holding back is sent as criteria: where a site requires
+                // confirmation, an unconfirmed question is marked overall against its guidance
+                // rather than against the plugin's proposal. Where a site does not require it,
+                // the proposal goes with the request as the hint it is, which is what the rest
+                // of the plugin already does for that question.
+                'criteriaCandidates' => $gated ? [] : array_map(function ($c) {
                     return ['label' => $c['label'], 'detail' => $c['detail'], 'max' => $c['max']];
                 }, $resolved['candidates']),
                 'rubricTotal' => $resolved['total'],
@@ -798,6 +827,16 @@ try {
                     (float)$maxmark,
                     $resolved['source']
                 );
+            }
+
+            $pinnedversion = (string)$payload['promptVersion'];
+
+            // An empty pin is not sent at all: a service that does not know the field must
+            // see exactly the request it saw before, and a site that has pinned nothing must
+            // behave exactly as it did before. The pin travels with the payload either way,
+            // so a site grading on its own AI is pinned to the same rules as one on credits.
+            if (($payload['promptVersion'] ?? '') === '') {
+                unset($payload['promptVersion']);
             }
 
             if ($byok) {
@@ -1296,7 +1335,10 @@ try {
                     'name' => $confirmer ? fullname($confirmer) : get_string('unknownuser'),
                     'date' => userdate($resolved['timeconfirmed'], get_string('strftimedatefullshort', 'langconfig')),
                 ]);
-            } else if ($unconfirmed) {
+            } else if ($gated) {
+                // Only where the gate is actually holding the question back. Said on a site
+                // that does not require confirmation, this told the assessor the mark was one
+                // overall mark while the per-criterion breakdown sat directly beneath it.
                 $criteriacontext = get_string(
                     $resolved['confirmation'] === \quiz_aigrader\local\confirmed::STATE_STALE
                         ? 'criteria_stale_holistic' : 'criteria_unconfirmed_holistic',
@@ -1349,15 +1391,25 @@ try {
                 'criteriasource' => $criteriasource,
                 'criteriamode' => $criteriamode,
                 'criteriarubrictotal' => $resolved['total'],
-                // Unconfirmed, the card says so in its context line; how the guidance was read is
-                // for the Marking criteria check, not the card.
-                'criteriawarnings' => $unconfirmed ? [] : \quiz_aigrader\local\criteria::warning_messages($criteriawarnings),
+                // Held back by the gate, the card says so in its context line; how the guidance
+                // was read is then for the Marking criteria check, not the card. Otherwise the
+                // card says what the assessor should check before approving.
+                'criteriawarnings' => $gated ? [] : \quiz_aigrader\local\criteria::warning_messages($criteriawarnings),
                 'criteriacontext' => $criteriacontext,
                 // Whether this question's criteria are confirmed, so the card can say so.
                 'criteriaconfirmation' => $resolved['confirmation'],
                 'suggestedtime' => time(),
                 'modelversion' => isset($data['modelVersion']) && is_scalar($data['modelVersion'])
                     ? core_text::substr(clean_param((string)$data['modelVersion'], PARAM_TEXT), 0, 100) : null,
+                                // A pin that is quietly ignored is worse than no pin: the site believes a
+                // cohort was marked one way and it was marked another. When the service
+                // reports a version other than the one asked for, the card says so and the
+                // decision record still keeps whichever version actually did the marking.
+                'promptversionmismatch' => $pinnedversion !== ''
+                    && isset($data['modelVersion'])
+                    && (string)$data['modelVersion'] !== $pinnedversion
+                        ? (string)$data['modelVersion'] : null,
+                'promptversionasked' => $pinnedversion !== '' ? $pinnedversion : null,
                 'requestid' => isset($data['requestId']) && is_scalar($data['requestId'])
                     ? core_text::substr(clean_param((string)$data['requestId'], PARAM_ALPHANUMEXT), 0, 100) : null,
                 // Shown as a pill beside the feedback, so an assessor who does not read
@@ -1462,7 +1514,7 @@ try {
         }
 
         // The criteria as JSON, checked field by field in validate().
-        // phpcs:ignore moodle.Commenting.InlineComment.NotCapital
+        // phpcs:ignore moodle.Commenting.InlineComment.NotCapital -- the release gate reads a leading marker.
         $submitted = json_decode(required_param('criteria', PARAM_RAW), true); // pipeline-ignore: PARAM_RAW - JSON blob.
         [$clean, $errors] = \quiz_aigrader\local\confirmed::validate($submitted, $qmaxmark);
         if ($errors) {
@@ -1764,7 +1816,10 @@ try {
     if ($action === 'getsettings') {
         $quiz = $DB->get_record('quiz', ['id' => $cm->instance], '*', MUST_EXIST);
 
-        $defaultsettings = ['extraInstructions' => '', 'feedbackLanguage' => 'en'];
+        $defaultsettings = [
+            'extraInstructions' => '',
+            'feedbackLanguage' => \quiz_aigrader\local\language::quiz_default(),
+        ];
 
         if (!$siteid || !$apikey) {
             echo json_encode([
@@ -1798,7 +1853,7 @@ try {
                 $settings['extraInstructions'] = '';
             }
             if (!isset($settings['feedbackLanguage'])) {
-                $settings['feedbackLanguage'] = 'en';
+                $settings['feedbackLanguage'] = \quiz_aigrader\local\language::quiz_default();
             }
             echo json_encode([
                 'ok' => true,
@@ -1828,10 +1883,14 @@ try {
         // phpcs:ignore moodle.Commenting.InlineComment.NotCapital
         $extrainstructions = optional_param('extraInstructions', '', PARAM_RAW); // pipeline-ignore: PARAM_RAW - AI prompt text.
 
-        $feedbacklanguage = optional_param('feedbackLanguage', 'en', PARAM_ALPHANUMEXT);
+        $feedbacklanguage = optional_param(
+            'feedbackLanguage',
+            \quiz_aigrader\local\language::quiz_default(),
+            PARAM_ALPHANUMEXT
+        );
         // A language code, never free text: anything longer than a code is refused.
         if (core_text::strlen($feedbacklanguage) > 10) {
-            $feedbacklanguage = 'en';
+            $feedbacklanguage = \quiz_aigrader\local\language::quiz_default();
         }
 
         if (!$siteid || !$apikey) {
