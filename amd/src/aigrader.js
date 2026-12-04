@@ -14,7 +14,7 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * AI Grader  -  clean AMD JS module.
+ * AI Essay Grader marking screen.
  *
  * Handles:
  *  - Fetching credits
@@ -23,10 +23,11 @@
  *  - Expand/collapse answers
  *
  * @module     quiz_aigrader/aigrader
- * @copyright  2026 LMS Labs
+ * @copyright  2026 LMS Hosting Services
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-define(['jquery', 'core/str', 'core/notification', 'core/log'], function($, Str, Notification, Log) {
+define(['jquery', 'core/ajax', 'core/str', 'core/notification', 'core/log'],
+    function($, Ajax, Str, Notification, Log) {
 
     let config = {};
     let strings = {};
@@ -64,7 +65,7 @@ define(['jquery', 'core/str', 'core/notification', 'core/log'], function($, Str,
         if (!config.debug) {
             return;
         }
-        Log.debug('[AI Grader] ' + msg, data ?? '');
+        Log.debug('[AI Essay Grader] ' + msg, data ?? '');
     }
 
     /**
@@ -158,11 +159,23 @@ define(['jquery', 'core/str', 'core/notification', 'core/log'], function($, Str,
      *
      * @param {Number} credits Credits remaining.
      * @param {Boolean} [isUnlimited] True for an unmetered site, which shows an infinity symbol.
+     * @param {Boolean} [byok] True when essays are graded on the site's own AI (no credits used).
      * @return {void}
      */
-    function updateCredits(credits, isUnlimited) {
+    function updateCredits(credits, isUnlimited, byok) {
         const badge = $('#aigrader-credits-badge');
         const count = $('#aigrader-credits-count');
+
+        // Bring your own API key: no credits are counted, so say whose AI is used instead.
+        if (byok) {
+            badge.find('.aigrader-credits-label').text(strings.byok_badge_label);
+            badge.find('.aigrader-credits-icon i').attr('class', 'fa-solid fa-key ag-icon-xs');
+            count.text(strings.byok_badge_value);
+            badge.removeClass('aigrader-credits-low aigrader-credits-empty')
+                .addClass('aigrader-credits-unlimited aigrader-credits-byok');
+            badge.attr('title', strings.byok_badge_title);
+            return;
+        }
 
         // Display "infinity" for unlimited credits
         if (isUnlimited || credits === -1) {
@@ -200,7 +213,7 @@ define(['jquery', 'core/str', 'core/notification', 'core/log'], function($, Str,
             log('Credits response:', resp);
 
             if (resp.ok) {
-                updateCredits(resp.credits, resp.isUnlimited);
+                updateCredits(resp.credits, resp.isUnlimited, resp.byok);
                 $('#aigrader-credits-badge').show();
             } else if (resp.error_code === 'NOT_CONFIGURED') {
                 // A site that has not been set up yet is not a failure, so it is not
@@ -330,7 +343,8 @@ define(['jquery', 'core/str', 'core/notification', 'core/log'], function($, Str,
      * The summary is plain text taken from the approved feedback: a criterion line such as
      * "Defines active listening 0 / 2" followed by its comment. Shown as raw text it read as
      * a wall of lines; here each criterion becomes a row with its score in a pill, its comment
-     * underneath, and the repeated "marked against your grading criteria" heading is dropped.
+     * underneath, and the repeated "marked against ... criteria" heading is dropped (the wording
+     * before 5.3.0 included, so older feedback is handled too).
      *
      * @param {String} text The saved summary.
      * @return {String} HTML.
@@ -347,7 +361,7 @@ define(['jquery', 'core/str', 'core/notification', 'core/log'], function($, Str,
         };
         for (const raw of String(text || '').split('\n')) {
             const line = raw.trim();
-            if (line === '' || /marked against your grading criteria/i.test(line)) {
+            if (line === '' || /marked against (your grading criteria|the criteria for this question)/i.test(line)) {
                 continue;
             }
             const m = line.match(SCORE);
@@ -678,7 +692,7 @@ define(['jquery', 'core/str', 'core/notification', 'core/log'], function($, Str,
         if (all('extracted')) {
             return strings.criteria_heading_extracted || strings.criteria_heading;
         }
-        return strings.criteria_heading || 'AI feedback · marked against your grading criteria';
+        return strings.criteria_heading || 'AI feedback · marked against the criteria for this question';
     }
 
     /**
@@ -723,13 +737,17 @@ define(['jquery', 'core/str', 'core/notification', 'core/log'], function($, Str,
 
             return `<div style="margin:0 0 10px;padding:13px 16px;background:#ffffff;`
                 + `border:1px solid #e3e8ef;border-radius:8px;">`
-                + `<div style="display:flex;justify-content:space-between;align-items:baseline;`
-                + `gap:12px;margin:0 0 9px;">`
-                + `<span style="font-size:14.5px;font-weight:600;color:#202124;">`
-                + escapeHtml(c.label) + `</span>`
-                + `<span style="font-size:14.5px;font-weight:700;color:#202124;white-space:nowrap;">`
-                + escapeHtml(scoreLabel) + `</span>`
-                + `</div>`
+                // A two-cell table, not flex: this HTML is cleaned before it is saved, and the
+                // cleaner removes display rules.
+                + `<table class="table-reboot" role="presentation"`
+                + ` style="border:0;border-collapse:collapse;width:100%;margin:0 0 9px;">`
+                + `<tbody style="border:0;"><tr style="border:0;">`
+                + `<td style="border:0;padding:0;vertical-align:bottom;font-size:14.5px;font-weight:600;color:#202124;">`
+                + escapeHtml(c.label) + `</td>`
+                + `<td style="border:0;padding:0 0 0 12px;vertical-align:bottom;text-align:right;white-space:nowrap;`
+                + `font-size:14.5px;font-weight:700;color:#202124;">`
+                + escapeHtml(scoreLabel) + `</td>`
+                + `</tr></tbody></table>`
                 + `<div role="img" aria-label="${escapeHtml(c.label)}: ${escapeHtml(scoreLabel)}"`
                 + ` style="height:6px;background:#e8eaed;border-radius:999px;overflow:hidden;">`
                 + `<div style="height:6px;width:${pct}%;background:#21a44a;border-radius:999px;"></div>`
@@ -1031,37 +1049,12 @@ define(['jquery', 'core/str', 'core/notification', 'core/log'], function($, Str,
     }
 
     /**
-     * Render the AI's feedback as the learner will see it.
+     * Split feedback text into its headed sections and anything written above the first heading.
      *
-     * The markup carries inline styles because this HTML is stored on the attempt and
-     * shown again on Moodle's review page, which does not load this plugin's stylesheet.
-     *
-     * Format feedback into styled cards - with inline styles
-     * Uses inline styles so it looks good in Moodle's review attempt view
-     * Three sections: success (green), warning (amber), info (blue)
-     *
-     * @param {String} text The feedback as the grading service returned it.
-     * @return {String} The feedback as HTML.
+     * @param {String} text The feedback as plain text.
+     * @return {Object} {sections: Array, preamble: Array}
      */
-    // This is over Moodle's complexity limit. Splitting it changes what a learner reads on
-    // the review page, so it is not being done in a release that changes nothing else.
-    // eslint-disable-next-line complexity -- tracked; to be split with before/after checks.
-    function formatFeedbackHtml(text) {
-        // Defensive: ensure text is a string
-        if (typeof text !== 'string') {
-            log('formatFeedbackHtml received non-string:', typeof text, text);
-            if (text === null || text === undefined) {
-                return '<div style="font-family:Inter,system-ui,-apple-system,sans-serif;font-size:14px;' +
-                    'color:#626c7a;font-style:italic;">' + escapeHtml(strings.feedback_none) + '</div>';
-            }
-            // Try to stringify objects
-            try {
-                text = JSON.stringify(text, null, 2);
-            } catch (e) {
-                text = String(text);
-            }
-        }
-
+    function parseFeedbackSections(text) {
         // Parse text into sections. Any line that appears before the first recognised
         // heading is kept as preamble rather than discarded, so notices prepended by the
         // server (auto-lock, human review) and anything a marker types above the first
@@ -1070,14 +1063,11 @@ define(['jquery', 'core/str', 'core/notification', 'core/log'], function($, Str,
         const preamble = [];
         let currentSection = null;
 
-        // Comprehensive regex to strip all bullet prefixes consistently
-        // Covers: bullets (*****), squares (**), triangles ( >  > ), dashes (--- -  - ), middle dots (***), arrows ( ->  =>  > )
-        // Also covers the coloured circle emoji - green, orange, blue, purple, yellow,
-        // red, black and white - which the model often returns as bullet markers.
-        // Applied to handle double bullets like "* *" and numbered lists like "1." or "1)" or "1:"
-        // Uses + quantifier to strip consecutive bullet chars, and repeats if needed
+        // Strip any bullet prefix the model or the assessor used: bullets, squares, triangles,
+        // dashes, middle dots, arrows and the coloured circle emoji the model sometimes returns,
+        // plus numbered markers such as "1." "1)" or "1:". Applied repeatedly for "* * text".
         // eslint-disable-next-line max-len -- one regex literal; wrapping it would change the pattern.
-        const STRIP = /^(?:[******* >  > >>**--- -  - *** ->  =>  > \u2022\u2023\u2043\u25CF\u25CB\u25E6\u25AA\u25AB\u25B8\u25B9\u25BA\u25BB\u25C6\u25C7\u2010\u2011\u2012\u2013\u2014\u00B7\u2219\u22C5\u2192\u21D2\u27A4\u{1F7E0}\u{1F7E1}\u{1F7E2}\u{1F7E3}\u{1F7E4}\u{1F534}\u{1F535}\u{1F7E5}\u{1F7E6}\u{1F7E7}\u{1F7E8}\u{1F7E9}\u{1F7EA}\u{1F7EB}\u26AB\u26AA\u2B24]+\s*|\d+[.):]\s*|[-*+]\s+)/u;
+        const STRIP = /^(?:[*>\u2022\u2023\u2043\u25CF\u25CB\u25E6\u25AA\u25AB\u25B8\u25B9\u25BA\u25BB\u25C6\u25C7\u2010\u2011\u2012\u2013\u2014\u00B7\u2219\u22C5\u2192\u21D2\u27A4\u{1F7E0}\u{1F7E1}\u{1F7E2}\u{1F7E3}\u{1F7E4}\u{1F534}\u{1F535}\u{1F7E5}\u{1F7E6}\u{1F7E7}\u{1F7E8}\u{1F7E9}\u{1F7EA}\u{1F7EB}\u26AB\u26AA\u2B24]+\s*|\d+[.):]\s*|[-*+]\s+)/u;
 
         const lines = text.split('\n');
 
@@ -1094,21 +1084,21 @@ define(['jquery', 'core/str', 'core/notification', 'core/log'], function($, Str,
                 }
                 const title = line.replace(/^(\[thumbs-up\]|\s)+/, '').replace(HEADING_LEAD, '').trim()
                     || strings.feedback_strengths;
-                currentSection = {type: 'success', title: title, icon: '[thumbs-up]', items: []};
+                currentSection = {type: 'success', title: title, icon: 'success', items: []};
             } else if (headingType === 'warning') {
                 if (currentSection) {
                     sections.push(currentSection);
                 }
                 const title = line.replace(/^(\[chart-down\]|\s)+/, '').replace(HEADING_LEAD, '').trim()
                     || strings.feedback_improvements;
-                currentSection = {type: 'warning', title: title, icon: '[chart-down]', items: []};
+                currentSection = {type: 'warning', title: title, icon: 'warning', items: []};
             } else if (headingType === 'info') {
                 if (currentSection) {
                     sections.push(currentSection);
                 }
                 const title = line.replace(/^(\[tip\]|\u2753|\s)+/u, '').replace(HEADING_LEAD, '').trim()
                     || strings.feedback_suggestions;
-                currentSection = {type: 'info', title: title, icon: '[tip]', items: []};
+                currentSection = {type: 'info', title: title, icon: 'info', items: []};
             } else {
                 // Add as bullet item - strip bullets/emoji repeatedly for double bullets like "* * text"
                 let cleanText = line;
@@ -1134,36 +1124,46 @@ define(['jquery', 'core/str', 'core/notification', 'core/log'], function($, Str,
             sections.push(currentSection);
         }
 
-        // SVG icons for each section type (inline SVG so they work everywhere)
-        const icons = {
-            success: '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24"'
-                + ' fill="none" stroke="currentColor" stroke-width="2.5"'
-                + ' stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;">'
-                + '<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>'
-                + '<polyline points="22 4 12 14.01 9 11.01"/></svg>',
-            warning: '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24"'
-                + ' fill="none" stroke="currentColor" stroke-width="2.5"'
-                + ' stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;">'
-                + '<circle cx="12" cy="12" r="10"/>'
-                + '<line x1="12" y1="8" x2="12" y2="12"/>'
-                + '<line x1="12" y1="16" x2="12.01" y2="16"/></svg>',
-            info: '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24"'
-                + ' fill="none" stroke="currentColor" stroke-width="2.5"'
-                + ' stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;">'
-                + '<line x1="12" y1="16" x2="12" y2="12"/>'
-                + '<line x1="12" y1="8" x2="12.01" y2="8"/>'
-                + '<circle cx="12" cy="12" r="10"/></svg>'
-        };
+        return {sections: sections, preamble: preamble};
+    }
 
-        // Item icons, one per section type, drawn in the section's accent colour.
-        const svg = (path) => '<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24"'
-            + ' fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"'
-            + ' stroke-linejoin="round">' + path + '</svg>';
-        const bullets = {
-            success: svg('<polyline points="20 6 9 17 4 12"/>'),
-            warning: svg('<line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/>'),
-            info: svg('<line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/>')
-        };
+    /**
+     * Render the AI's feedback as the learner will see it.
+     *
+     * The markup carries inline styles because this HTML is stored on the attempt and
+     * shown again on Moodle's review page, which does not load this plugin's stylesheet.
+     *
+     * Format feedback into styled cards - with inline styles
+     * Uses inline styles so it looks good in Moodle's review attempt view
+     * Three sections: success (green), warning (amber), info (blue)
+     *
+     * @param {String} text The feedback as the grading service returned it.
+     * @return {String} The feedback as HTML.
+     */
+    function formatFeedbackHtml(text) {
+        // Defensive: ensure text is a string
+        if (typeof text !== 'string') {
+            log('formatFeedbackHtml received non-string:', typeof text, text);
+            if (text === null || text === undefined) {
+                return '<div style="font-size:14px;color:#626c7a;font-style:italic;">' +
+                    escapeHtml(strings.feedback_none) + '</div>';
+            }
+            // Try to stringify objects
+            try {
+                text = JSON.stringify(text, null, 2);
+            } catch (e) {
+                text = String(text);
+            }
+        }
+
+        const {sections, preamble} = parseFeedbackSections(text);
+
+        // Section and item markers are plain characters in a tinted chip. The HTML is cleaned
+        // on the server before it is saved (Moodle's HTML cleaner removes SVG, flex layout and
+        // display rules), so everything here uses only markup that survives cleaning: a small
+        // presentational table for alignment, colours, borders and radii.
+        const icons = {success: '&#10003;', warning: '!', info: '&#8594;'};
+        const bullets = {success: '&#10003;', warning: '&#8599;', info: '&#8594;'};
 
         // Palette for the section cards.
         // Palette from the LMS Labs design system. Values are precomputed rather than
@@ -1197,11 +1197,10 @@ define(['jquery', 'core/str', 'core/notification', 'core/log'], function($, Str,
             }
         };
 
-        const FONT = "Inter, system-ui, -apple-system, 'Segoe UI', sans-serif";
+        // No font family: the card takes the site's own font, as the rest of the review page does.
         const TEXT = '#1d2129';
 
-        let html = '<div class="aigrader-feedback" style="font-family:' + FONT +
-            ';line-height:1.6;color:' + TEXT + ';">';
+        let html = '<div class="aigrader-feedback" style="line-height:1.6;color:' + TEXT + ';">';
 
         // Anything written above the first heading - including the competency and
         // assessor-review notices the service prepends - is shown as a notice card rather
@@ -1223,30 +1222,29 @@ define(['jquery', 'core/str', 'core/notification', 'core/log'], function($, Str,
             html += '<div class="' + s.cardClass + '" style="background:' + s.bg + ';border:' + s.border +
                 ';border-radius:12px;padding:16px 18px;margin:0 0 12px 0;">';
 
-            // Title row: a tinted chip holding the icon, then the heading.
-            html += '<div class="feedback-card-title" style="display:flex;align-items:center;gap:10px;' +
-                'margin:0 0 10px 0;">';
-            html += '<span style="display:inline-flex;align-items:center;justify-content:center;' +
-                'width:24px;height:24px;border-radius:999px;background:' + s.chipBg + ';color:' +
-                s.accent + ';flex:0 0 auto;">' + icon + '</span>';
-            html += '<span style="font-size:14px;font-weight:700;letter-spacing:-0.01em;color:' +
-                s.titleColor + ';">' + escapeHtml(section.title) + '</span>';
-            html += '</div>';
+            // Title row: a tinted chip holding the marker, then the heading.
+            html += '<p class="feedback-card-title" style="margin:0 0 10px 0;">';
+            html += '<span style="background:' + s.chipBg + ';color:' + s.accent + ';border-radius:999px;' +
+                'padding:2px 7px;margin-right:8px;font-size:12px;font-weight:700;">' + icon + '</span>';
+            html += '<span style="font-size:14px;font-weight:700;color:' + s.titleColor + ';">' +
+                escapeHtml(section.title) + '</span>';
+            html += '</p>';
 
             if (section.items.length > 0) {
-                html += '<div class="feedback-card-list" style="margin:0;padding:0;list-style:none;">';
+                // Each item carries a small marker in the section's colour: a tick for what went
+                // well, an upward arrow for what to improve, a forward arrow for next time.
+                html += '<table class="feedback-card-list table-reboot" role="presentation" ' +
+                    'style="border:0;border-collapse:collapse;width:100%;margin:0;"><tbody style="border:0;">';
                 for (const item of section.items) {
-                    html += '<div class="feedback-card-item" style="display:flex;align-items:flex-start;' +
-                        'gap:10px;margin:0 0 6px 0;font-size:14px;line-height:1.65;color:' + TEXT + ';">';
-                    // Each item carries a small line icon in the section's colour: a tick for
-                    // what went well, an upward arrow for what to improve, a forward arrow for
-                    // next time. It reads as one designed system rather than emoji bullets.
-                    html += '<span class="feedback-bullet" style="flex:0 0 auto;display:inline-flex;' +
-                        'margin-top:4px;color:' + s.accent + ';">' + (bullets[section.type] || bullets.info) + '</span>';
-                    html += '<span>' + escapeHtml(item) + '</span>';
-                    html += '</div>';
+                    html += '<tr class="feedback-card-item" style="border:0;">';
+                    html += '<td class="feedback-bullet" style="width:22px;border:0;padding:0 0 6px 0;vertical-align:top;' +
+                        'font-weight:700;font-size:14px;line-height:1.65;color:' + s.accent + ';">' +
+                        (bullets[section.type] || bullets.info) + '</td>';
+                    html += '<td style="border:0;padding:0 0 6px 0;vertical-align:top;font-size:14px;line-height:1.65;' +
+                        'color:' + TEXT + ';">' + escapeHtml(item) + '</td>';
+                    html += '</tr>';
                 }
-                html += '</div>';
+                html += '</tbody></table>';
             }
 
             html += '</div>';
@@ -1257,8 +1255,7 @@ define(['jquery', 'core/str', 'core/notification', 'core/log'], function($, Str,
         // If no sections found, show as formatted plain text with paragraph breaks
         if (sections.length === 0) {
             const paragraphs = text.split('\n').filter(p => p.trim());
-            html = '<div class="feedback-plain" style="font-family:' + FONT +
-                ';font-size:14px;line-height:1.65;color:' + TEXT + ';">';
+            html = '<div class="feedback-plain" style="font-size:14px;line-height:1.65;color:' + TEXT + ';">';
             for (const p of paragraphs) {
                 html += '<p style="margin:0 0 10px 0;">' + escapeHtml(p.trim()) + '</p>';
             }
@@ -1295,6 +1292,83 @@ define(['jquery', 'core/str', 'core/notification', 'core/log'], function($, Str,
      * Grade ONE essay - shows editable feedback for teacher approval
      * --------------------------------------------------------- */
     /**
+     * Turn feedback that arrived as an object of sections into the plain text the card parses.
+     *
+     * @param {*} raw The feedback as the server returned it.
+     * @return {String} The feedback as text.
+     */
+    function feedbackToText(raw) {
+        if (!raw) {
+            return '';
+        }
+        if (typeof raw !== 'object') {
+            return String(raw);
+        }
+        if (raw.sections) {
+            return Object.entries(raw.sections)
+                .map(([key, val]) => `${key}:\n${Array.isArray(val) ? val.join('\n') : val}`)
+                .join('\n\n');
+        }
+        return Object.entries(raw)
+            .map(([key, val]) => {
+                const header = key.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+                const content = Array.isArray(val) ? val.map(v => `- ${v}`).join('\n') : val;
+                return `${header}:\n${content}`;
+            })
+            .join('\n\n');
+    }
+
+    /**
+     * The badge saying which attempt this is, and out of how many when the quiz limits them.
+     *
+     * @param {Object} resp The suggestion response.
+     * @return {String} The badge markup.
+     */
+    function renderAttemptBadge(resp) {
+        const attemptNum = resp.attemptnum || 1;
+        const maxAttempts = resp.maxattempts || 0;
+        return maxAttempts > 0
+            ? `<span class="aigrader-attempt-badge mds-badge badge mds-badge--info mds-badge--subtle">${escapeHtml(
+                strings.attemptnumberofmax.replace('{$a->num}', attemptNum).replace('{$a->total}', maxAttempts))}</span>`
+            : `<span class="aigrader-attempt-badge mds-badge badge mds-badge--info mds-badge--subtle">${escapeHtml(
+                strings.attemptnumber.replace('{$a}', attemptNum))}</span>`;
+
+    }
+
+    /**
+     * The collapsible panel showing the mark and feedback the learner was given last time.
+     *
+     * @param {Object} resp The suggestion response.
+     * @return {String} The panel markup, or '' when there is no earlier attempt.
+     */
+    function renderPreviousAttempt(resp) {
+        if (!resp.previousattempt || (!resp.previousattempt.feedback && resp.previousattempt.grade === null)) {
+            return '';
+        }
+        const prevGrade = resp.previousattempt.grade;
+        const prevFeedback = resp.previousattempt.feedback || strings.feedback_notrecorded;
+        const prevGradeDisplay = prevGrade !== null && !isNaN(parseFloat(prevGrade))
+            ? `${Math.round(parseFloat(prevGrade))}%` : strings.notgraded;
+        // Learner work is never marked in red: a mark below full is shown in amber,
+        // because it says what is still to come, not that the learner failed.
+        const prevGradeNum = prevGrade === null ? null : parseFloat(prevGrade);
+        const prevGradeBadgeClass = prevGradeNum !== null && prevGradeNum >= 100
+            ? 'mds-badge--success' : 'mds-badge--warning';
+        return `
+            <div class="aigrader-previous-attempt">
+                <button type="button" class="aigrader-previous-toggle" data-expanded="false">
+                    <i class="fa-solid fa-chevron-right aigrader-chevron ag-icon-xs" aria-hidden="true"></i>
+                    <span>${escapeHtml(strings.previousattempt)}</span>
+                    <span class="aigrader-previous-grade mds-badge badge mds-badge--subtle ${prevGradeBadgeClass}"
+                          >${prevGradeDisplay}</span>
+                </button>
+                <div class="aigrader-previous-content" style="display: none;">
+                    <div class="aigrader-previous-feedback">${renderPreviousSummary(prevFeedback)}</div>
+                </div>
+            </div>`;
+    }
+
+    /**
      * Grade one response
      *
      * One implementation serves both the single AI Grade button and Grade All. They used
@@ -1322,11 +1396,10 @@ define(['jquery', 'core/str', 'core/notification', 'core/log'], function($, Str,
             cmid: config.cmid,
             qubaid: qubaid,
             slot: slot,
-            language: config.language || ''
+            // The quiz's own feedback language, so the pill on the card names the language the
+            // feedback is written in, not the assessor's interface language.
+            language: $('#aigrader-feedback-language').val() || config.language || ''
         }, null, 'json')
-        // Over the complexity limit, and on the marking path, so it is left exactly as it is
-        // in a release whose point is to pass CI without changing how anything is marked.
-        // eslint-disable-next-line complexity -- tracked; to be split in its own release.
         .done(resp => {
             log('GRADE response:', resp);
 
@@ -1347,8 +1420,10 @@ define(['jquery', 'core/str', 'core/notification', 'core/log'], function($, Str,
                 );
                 if (callback) {
                     // Grading the whole queue: stay quiet and move to the next response,
-                    // rather than stacking one alert per failure on top of the assessor.
-                    callback();
+                    // rather than stacking one alert per failure on top of the grader. The
+                    // queue reads the reply, so it can stop and say why when every request
+                    // would fail the same way.
+                    callback(resp);
                 } else {
                     showAlert('error', strings.error_grading, resp.message);
                 }
@@ -1362,7 +1437,7 @@ define(['jquery', 'core/str', 'core/notification', 'core/log'], function($, Str,
                 $btn.prop('disabled', false).text(strings.ai_grade);
                 showAlert('error', strings.error_grading, strings.error_nomaxmark);
                 if (callback) {
-                    callback();
+                    callback({ok: false});
                 }
                 return;
             }
@@ -1374,25 +1449,8 @@ define(['jquery', 'core/str', 'core/notification', 'core/log'], function($, Str,
                 .replace('{$a->mark}', formatMark(Math.round((suggestedMark / maxMark) * 100)))
                 .replace('{$a->maxmark}', '100');
 
-            // Format feedback into cards for the preview.
-            // Handle case where OpenAI returns feedback as object instead of string
-            let feedbackRaw = resp.feedback || '';
-            if (typeof feedbackRaw === 'object') {
-                // Convert object to formatted string
-                if (feedbackRaw.sections) {
-                    feedbackRaw = Object.entries(feedbackRaw.sections || feedbackRaw)
-                        .map(([key, val]) => `${key}:\n${Array.isArray(val) ? val.join('\n') : val}`)
-                        .join('\n\n');
-                } else {
-                    feedbackRaw = Object.entries(feedbackRaw)
-                        .map(([key, val]) => {
-                            const header = key.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
-                            const content = Array.isArray(val) ? val.map(v => `- ${v}`).join('\n') : val;
-                            return `${header}:\n${content}`;
-                        })
-                        .join('\n\n');
-                }
-            }
+            // Feedback may arrive as an object of sections rather than a string.
+            const feedbackRaw = feedbackToText(resp.feedback);
             // The criteria breakdown the learner will see, and the unfiltered feedback the
             // card re-derives from whenever the assessor changes the mark. The preview and
             // the textarea are filled by refreshFeedbackForCard() once the card is in the
@@ -1411,44 +1469,8 @@ define(['jquery', 'core/str', 'core/notification', 'core/log'], function($, Str,
                 previousAttempt: resp.previousattempt
             });
 
-            // Build the attempt context badge.
-            const attemptNum = resp.attemptnum || 1;
-            const maxAttempts = resp.maxattempts || 0;
-            const attemptBadge = maxAttempts > 0
-                ? `<span class="mds-badge mds-badge--pill mds-badge--info aigrader-attempt-badge">${escapeHtml(
-                    strings.attemptnumberofmax.replace('{$a->num}', attemptNum).replace('{$a->total}', maxAttempts))}</span>`
-                : `<span class="mds-badge mds-badge--pill mds-badge--info aigrader-attempt-badge">${escapeHtml(
-                    strings.attemptnumber.replace('{$a}', attemptNum))}</span>`;
-
-            // Build previous attempt section if available
-            let previousAttemptHtml = '';
-            if (resp.previousattempt && (resp.previousattempt.feedback || resp.previousattempt.grade !== null)) {
-                const prevGrade = resp.previousattempt.grade;
-                const prevFeedback = resp.previousattempt.feedback || strings.feedback_notrecorded;
-                const prevGradeDisplay = prevGrade !== null && !isNaN(parseFloat(prevGrade))
-                    ? `${Math.round(parseFloat(prevGrade))}%` : strings.notgraded;
-                // Learner work is never marked in red: a mark below full is shown in amber,
-                // because it says what is still to come, not that the learner failed.
-                const prevGradeNum = prevGrade === null ? null : parseFloat(prevGrade);
-                const prevGradeBadgeClass = prevGradeNum !== null && prevGradeNum >= 100
-                    ? 'mds-badge--success' : 'mds-badge--warning';
-                previousAttemptHtml = `
-                    <div class="aigrader-previous-attempt">
-                        <button type="button" data-expanded="false"
-                            class="mds-btn btn btn-ghost mds-btn--size-sm aigrader-previous-toggle">
-                            <svg class="aigrader-chevron ag-icon-xs" xmlns="http://www.w3.org/2000/svg"
-                                 viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                <polyline points="9 18 15 12 9 6"/>
-                            </svg>
-                            <span>${escapeHtml(strings.previousattempt)}</span>
-                            <span class="${BADGE_PILL} ${prevGradeBadgeClass} aigrader-previous-grade">${
-                                prevGradeDisplay}</span>
-                        </button>
-                        <div class="aigrader-previous-content" style="display: none;">
-                            <div class="aigrader-previous-feedback">${renderPreviousSummary(prevFeedback)}</div>
-                        </div>
-                    </div>`;
-            }
+            const attemptBadge = renderAttemptBadge(resp);
+            const previousAttemptHtml = renderPreviousAttempt(resp);
 
             // Hide the initial actions row and show the feedback area
             $('#initial-actions-' + id).hide();
@@ -1517,19 +1539,15 @@ define(['jquery', 'core/str', 'core/notification', 'core/log'], function($, Str,
                                 </span>
                             </span>
                         </div>
-                        <textarea class="mds-textarea-field aigrader-feedback-edit" id="feedback-edit-${id}" readonly></textarea>
+                        <textarea class="mds-textarea-field aigrader-feedback-edit" id="feedback-edit-${id}" readonly
+                                  aria-label="${escapeHtml(strings.feedback_to_learner)}"></textarea>
                         <div class="aigrader-approval-actions">
                             <span class="aigrader-review-hint" id="review-hint-${id}"
                                   hidden>${escapeHtml(strings.read_answer_first)}</span>
                             <button type="button"
                                     class="${BTN_MD_PRIMARY} aigrader-approve-btn ag-btn-base ag-btn-primary"
                                     data-qubaid="${qubaid}" data-slot="${slot}" data-id="${id}">
-                                <svg class="ag-icon-sm ag-icon-fixed" xmlns="http://www.w3.org/2000/svg"
-                                     width="16" height="16" fill="none" stroke="currentColor"
-                                     stroke-width="2" viewBox="0 0 24 24">
-                                    <path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3z
-                                             M7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"/>
-                                </svg>
+                                <i class="fa-solid fa-thumbs-up ag-icon-sm" aria-hidden="true"></i>
                                 ${strings.approve_save}
                             </button>
                         </div>
@@ -1554,7 +1572,7 @@ define(['jquery', 'core/str', 'core/notification', 'core/log'], function($, Str,
             // The headline figure belongs in the card header, top right, per the reference.
             $('#suggested-' + id)
                 .text(suggestedLabel)
-                .addClass('aigrader-suggested-grade');
+                .addClass('aigrader-suggested-grade mds-badge badge mds-badge--success mds-badge--subtle');
 
             // Update grade label to show pending
             $('#grade-' + id)
@@ -1577,14 +1595,15 @@ define(['jquery', 'core/str', 'core/notification', 'core/log'], function($, Str,
             }
 
             if (callback) {
-                callback();
+                callback({ok: true});
             }
         })
         .fail((xhr) => {
             log('GRADE ajax failure:', xhr.responseText);
             $btn.prop('disabled', false).text(strings.ai_grade);
+            setRowStatus(id, 'pending');
             if (callback) {
-                callback();
+                callback({ok: false, 'error_code': 'CONNECTION', message: strings.error_connection});
             } else {
                 showAlert('error', strings.error, strings.error_connection);
             }
@@ -1669,10 +1688,7 @@ define(['jquery', 'core/str', 'core/notification', 'core/log'], function($, Str,
             // The reference shows the button keeping its own label with the remaining time
             // appended, behind a padlock, rather than being replaced by a countdown.
             $btn.html(
-                '<svg class="ag-icon-sm ag-icon-fixed" xmlns="http://www.w3.org/2000/svg" width="16"'
-                + ' height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">'
-                + '<rect x="3" y="11" width="18" height="11" rx="2"/>'
-                + '<path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg> '
+                '<i class="fa-solid fa-lock ag-icon-sm" aria-hidden="true"></i> '
                 + escapeHtml(label) + ' \u00b7 ' + clockFace(remaining)
             );
             remaining--;
@@ -1813,37 +1829,24 @@ define(['jquery', 'core/str', 'core/notification', 'core/log'], function($, Str,
         $btn.prop('disabled', true)
             .html(`<span class="aigrader-spinner"></span> ${strings.saving}`);
 
-        // Use FormData to handle special characters (emojis) properly
-        const formData = new FormData();
-        formData.append('action', 'approve');
-        formData.append('sesskey', config.sesskey);
-        formData.append('cmid', config.cmid);
-        formData.append('qubaid', qubaid);
-        formData.append('slot', slot);
-        formData.append('mark', mark);
-        formData.append('feedbackhtml', feedbackHtml);
-        // Recorded on the decision so the feedback the learner received can be explained.
-        formData.append('policymode', config.fullMarksFeedback || 'strengths');
-        // The breakdown behind the mark, recorded with the decision.
-        const criteriaJson = $('#criteriadata-' + id).val();
-        if (criteriaJson) {
-            formData.append('criteria', criteriaJson);
-        }
-        // Present only once the assessor has acknowledged a flagged attempt. The server
-        // decides whether an acknowledgement was required; sending one never implies it was.
-        const acknowledgement = $(`#aigrader-ack-${id} textarea`).val();
-        if (acknowledgement) {
-            formData.append('acknowledgement', acknowledgement);
-        }
+        // Sent through Moodle's web service layer (quiz_aigrader_approve_mark, 5.2.0), which checks
+        // the session, the login and every parameter's type before the plugin's own checks run.
+        const args = {
+            cmid: Number(config.cmid),
+            qubaid: Number(qubaid),
+            slot: Number(slot),
+            mark: String(mark),
+            feedbackhtml: feedbackHtml,
+            // Recorded on the decision so the feedback the learner received can be explained.
+            policymode: config.fullMarksFeedback || 'strengths',
+            // The breakdown behind the mark, recorded with the decision.
+            criteria: $('#criteriadata-' + id).val() || '',
+            // Present only once the assessor has acknowledged a flagged attempt. The server
+            // decides whether an acknowledgement was required; sending one never implies it was.
+            acknowledgement: $(`#aigrader-ack-${id} textarea`).val() || ''
+        };
 
-        $.ajax({
-            url: config.ajaxurl,
-            type: 'POST',
-            data: formData,
-            processData: false,
-            contentType: false,
-            dataType: 'json'
-        })
+        Ajax.call([{methodname: 'quiz_aigrader_approve_mark', args: args}])[0]
         .done(resp => {
             log('APPROVE response:', resp);
 
@@ -1897,13 +1900,10 @@ define(['jquery', 'core/str', 'core/notification', 'core/log'], function($, Str,
             $('#feedback-edit-' + id).prop('readonly', true).removeClass('is-editing');
             $('#suggested-' + id).text(gradeLabel);
 
-            $btn.removeClass('aigrader-btn-primary ag-btn-primary')
+            $btn.removeClass('btn-primary')
                 .addClass('aigrader-btn-saved')
                 .prop('disabled', true)
-                .html(`<svg class="ag-icon-sm ag-icon-fixed" xmlns="http://www.w3.org/2000/svg"
-                        width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"
-                        viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/>
-                        <polyline points="16 10 11 15 8 12"/></svg> `
+                .html(`<i class="fa-solid fa-circle-check ag-icon-sm" aria-hidden="true"></i> `
                     + escapeHtml(strings.savedtogradebook));
 
             // Update grade column
@@ -1920,12 +1920,11 @@ define(['jquery', 'core/str', 'core/notification', 'core/log'], function($, Str,
                 lockNextApproveButton();
             }, 1500);
         })
-        .fail((xhr) => {
+        .fail((ex) => {
             $btn.prop('disabled', false).html(strings.approve_save);
-            // Surface the server's error message (e.g. 'Session expired') when available,
-            // instead of always showing a generic 'Connection error'.
-            var serverMsg = (xhr && xhr.responseJSON && xhr.responseJSON.message) ? xhr.responseJSON.message : null;
-            showAlert('error', strings.error, serverMsg || strings.error_connection);
+            // Surface the server's own reason (for example an expired session) when there is one,
+            // instead of always showing a generic connection error.
+            showAlert('error', strings.error, (ex && ex.message) || strings.error_connection);
         });
     }
 
@@ -1979,6 +1978,12 @@ define(['jquery', 'core/str', 'core/notification', 'core/log'], function($, Str,
         // last few all arrive at the finished branch. Announcing completion there once per
         // arrival showed the assessor the same success alert two or three times.
         let announced = false;
+        let succeeded = 0;
+        let failed = 0;
+        // Set when a reply shows every remaining request would fail the same way (key refused,
+        // no credits, suggestions paused, service down): the queue stops and says why.
+        let stopped = null;
+        const STOPCODES = ['SERVICE_AUTH', 'INSUFFICIENT_CREDITS', 'AI_PAUSED', 'SERVICE_UNAVAILABLE', 'CONNECTION'];
 
         showLoading(true, `${strings.grading} 0/${total}`);
 
@@ -1988,21 +1993,28 @@ define(['jquery', 'core/str', 'core/notification', 'core/log'], function($, Str,
          * @return {void}
          */
         function gradeNext() {
-            if (completed >= total) {
+            if (completed >= total || (stopped && activerequests === 0)) {
                 if (announced) {
                     return;
                 }
                 announced = true;
                 showLoading(false);
-                showAlert(
-                    'success',
-                    strings.grading_complete,
-                    strings.grading_complete_message.replace('{$a}', total)
-                );
+                if (stopped) {
+                    showAlert('error', strings.error_grading, stopped.message || strings.error_connection);
+                } else if (failed) {
+                    showAlert('warning', strings.grading_complete, strings.grading_partial_message
+                        .replace('{$a->done}', succeeded).replace('{$a->failed}', failed));
+                } else {
+                    showAlert(
+                        'success',
+                        strings.grading_complete,
+                        strings.grading_complete_message.replace('{$a}', succeeded)
+                    );
+                }
                 return;
             }
 
-            while (activerequests < parallellimit && currentindex < total) {
+            while (!stopped && activerequests < parallellimit && currentindex < total) {
                 const $btn = $(buttons[currentindex]);
                 currentindex++;
                 activerequests++;
@@ -2016,9 +2028,18 @@ define(['jquery', 'core/str', 'core/notification', 'core/log'], function($, Str,
          * Declared outside the loop so every request shares the one set of counters, which
          * is what the progress figure is read from.
          *
+         * @param {Object} resp The reply for this response: ok, and on failure error_code and message.
          * @return {void}
          */
-        function oneFinished() {
+        function oneFinished(resp) {
+            if (resp && resp.ok) {
+                succeeded++;
+            } else {
+                failed++;
+                if (resp && STOPCODES.indexOf(resp.error_code) !== -1) {
+                    stopped = stopped || resp;
+                }
+            }
             completed++;
             activerequests--;
             showLoading(true, `${strings.grading} ${completed}/${total}`);
@@ -2062,12 +2083,8 @@ define(['jquery', 'core/str', 'core/notification', 'core/log'], function($, Str,
                     // Show "all graded" message
                     $('.aigrader-cards').html(`
                         <div class="aigrader-empty aigrader-all-graded">
-                            <svg class="aigrader-empty-icon" xmlns="http://www.w3.org/2000/svg" width="64" height="64" fill="none"
-                                    stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
-                                        <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
-                                        <polyline points="22 4 12 14.01 9 11.01"/>
-                                    </svg>
-                            <h3 class="aigrader-empty-title">${escapeHtml(strings.all_graded)}</h3>
+                            <i class="fa-regular fa-circle-check aigrader-empty-icon" aria-hidden="true"></i>
+                            <h2 class="aigrader-empty-title">${escapeHtml(strings.all_graded)}</h2>
                             <p class="aigrader-empty-message">${escapeHtml(strings.all_graded_message)}</p>
                         </div>
                     `);
@@ -2117,15 +2134,11 @@ define(['jquery', 'core/str', 'core/notification', 'core/log'], function($, Str,
                     + (docVariants[doc.status] || 'mds-badge--subtle mds-badge--secondary')
                     + ' aigrader-doc-status-' + doc.status;
                 const statusText = strings['document_' + doc.status] || doc.status;
-                const sizeKB = Math.round(doc.sizeBytes / 1024);
+                const sizeKB = Math.round((parseInt(doc.sizeBytes, 10) || 0) / 1024);
 
                 html += `<div class="aigrader-doc-item" data-docid="${escapeHtml(doc.id)}">
                     <div class="aigrader-doc-icon">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"
-                             fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-                            <polyline points="14 2 14 8 20 8"/>
-                        </svg>
+                        <i class="fa-regular fa-file-lines" aria-hidden="true"></i>
                     </div>
                     <div class="aigrader-doc-info">
                         <div class="aigrader-doc-name">${escapeHtml(doc.filename)}</div>
@@ -2188,7 +2201,7 @@ define(['jquery', 'core/str', 'core/notification', 'core/log'], function($, Str,
                 showAlert('success', strings.success, strings.document_uploaded);
                 loadDocuments();
             } else {
-                showAlert('error', strings.error, resp.error || strings.document_upload_error);
+                showAlert('error', strings.error, resp.message || strings.document_upload_error);
             }
         })
         .fail(() => {
@@ -2206,13 +2219,27 @@ define(['jquery', 'core/str', 'core/notification', 'core/log'], function($, Str,
      * @return {void}
      */
     function deleteDocument(docId) {
-        // Moodle's own modal would be better here, but swapping it in changes a destructive
-        // flow, and that does not belong in a release whose whole point is to pass CI.
-        // eslint-disable-next-line no-alert -- tracked, to be replaced with Notification.
-        if (!confirm(strings.document_delete_confirm)) {
-            return;
-        }
+        // Moodle's own confirmation dialogue rather than the browser's confirm(): it is styled,
+        // translated and accessible. deleteCancelPromise is newer than saveCancelPromise, so the
+        // older one is the fallback on sites that do not have it yet.
+        const ask = Notification.deleteCancelPromise || Notification.saveCancelPromise;
+        ask(strings.document_delete, strings.document_delete_confirm, strings.document_delete)
+            .then(() => {
+                sendDelete(docId);
+                return true;
+            })
+            .catch(() => {
+                // Cancelled: nothing to do.
+            });
+    }
 
+    /**
+     * Ask the server to delete one reference document, once the assessor has confirmed.
+     *
+     * @param {String} docId The document to delete.
+     * @return {void}
+     */
+    function sendDelete(docId) {
         $.post(config.ajaxurl, {
             action: 'deletedoc',
             cmid: config.cmid,
@@ -2312,11 +2339,8 @@ define(['jquery', 'core/str', 'core/notification', 'core/log'], function($, Str,
 
             if (resp.ok) {
                 $status.html(
-                    `<svg class="aigrader-saved-icon" xmlns="http://www.w3.org/2000/svg"
-                          width="16" height="16" fill="none" stroke="#22c55e"
-                          stroke-width="2" viewBox="0 0 24 24">
-                        <polyline points="20 6 9 17 4 12"/>
-                    </svg> ${escapeHtml(strings.instructions_saved)}`
+                    '<i class="fa-solid fa-check aigrader-saved-icon" aria-hidden="true"></i> '
+                    + escapeHtml(strings.instructions_saved)
                 );
                 setTimeout(() => $status.html(''), 3000);
             } else {
@@ -2418,7 +2442,11 @@ define(['jquery', 'core/str', 'core/notification', 'core/log'], function($, Str,
         'status_manual',
         'criteria_total',
         'grading_complete_message',
-        'learner_preview'
+        'learner_preview',
+        'byok_badge_label',
+        'byok_badge_title',
+        'byok_badge_value',
+        'grading_partial_message',
     ];
 
     /**
@@ -2443,7 +2471,27 @@ define(['jquery', 'core/str', 'core/notification', 'core/log'], function($, Str,
      * @return {void}
      */
     function registerHandlers() {
+        // Remember whether this assessor keeps the setup panel open. Browser storage can be
+        // unavailable or full, so a failure simply keeps the default (folded).
+        const setup = document.getElementById('aigrader-setup');
+        if (setup) {
+            try {
+                setup.open = window.localStorage.getItem('quiz_aigrader_setup_open') === '1';
+            } catch (e) {
+                setup.open = false;
+            }
+            setup.addEventListener('toggle', () => {
+                try {
+                    window.localStorage.setItem('quiz_aigrader_setup_open', setup.open ? '1' : '0');
+                } catch (e) {
+                    // Nothing to do: the panel still opens and closes.
+                }
+            });
+        }
         $(document).on('click', '#aigrader-refresh-btn', fetchCredits);
+        $(document).on('click', '.aigrader-alert .mds-alert-dismiss-button', function() {
+            $(this).closest('.aigrader-alert').remove();
+        });
 
         $(document).on('click', '.aigrader-expand-btn', function(e) {
             e.preventDefault();
@@ -2522,6 +2570,29 @@ define(['jquery', 'core/str', 'core/notification', 'core/log'], function($, Str,
                 $txt.addClass('aigrader-answer-truncated');
                 $(this).text(strings.show_more);
             }
+        });
+
+        // A new page size applies at once, from the first page.
+        $(document).on('change', '#aigrader-perpage select', function() {
+            this.form.submit();
+        });
+
+        // Enter searches every page: the queue is paged, so the live filter below only sees
+        // the responses on screen.
+        $(document).on('keydown', '#aigrader-search', function(e) {
+            if (e.key !== 'Enter') {
+                return;
+            }
+            e.preventDefault();
+            const url = new URL(window.location.href);
+            const term = $(this).val().trim();
+            if (term === '') {
+                url.searchParams.delete('search');
+            } else {
+                url.searchParams.set('search', term);
+            }
+            url.searchParams.delete('page');
+            window.location.href = url.toString();
         });
 
         // Search handler - works with new card-based layout
@@ -2728,8 +2799,18 @@ define(['jquery', 'core/str', 'core/notification', 'core/log'], function($, Str,
 
         // Grading stats toggle
         $(document).on('click', '#aigrader-stats-toggle', function() {
-            $('#aigrader-stats-content').slideToggle(200);
-            $(this).find('svg').toggleClass('aigrader-chevron-rotated');
+            const $toggle = $(this);
+            $('#aigrader-stats-content').slideToggle(200, function() {
+                $toggle.attr('aria-expanded', $(this).is(':visible') ? 'true' : 'false');
+            });
+            $toggle.find('svg').toggleClass('aigrader-chevron-rotated');
+        });
+        // Enter and Space open and close it from the keyboard, as on a button.
+        $(document).on('keydown', '#aigrader-stats-toggle', function(e) {
+            if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                $(this).trigger('click');
+            }
         });
 
         // Grading stats apply filters
@@ -2848,11 +2929,11 @@ define(['jquery', 'core/str', 'core/notification', 'core/log'], function($, Str,
                     config.ajaxurl = container.dataset.ajaxurl;
                     log('Got ajaxurl from data attribute:', config.ajaxurl);
                 } else if (typeof M !== 'undefined' && M.cfg && M.cfg.wwwroot) {
-                    // Source 2: M.cfg.wwwroot.
+                    // Source 2: M.cfg.wwwroot, which is right for a Moodle in a subdirectory too.
                     config.ajaxurl = M.cfg.wwwroot + '/mod/quiz/report/aigrader/ajax.php';
                     log('Built ajaxurl from M.cfg.wwwroot:', config.ajaxurl);
                 } else {
-                    // Source 3: the current page URL.
+                    // Source 3: the current page's origin, the last resort.
                     config.ajaxurl = window.location.origin + '/mod/quiz/report/aigrader/ajax.php';
                     log('Built ajaxurl from origin:', config.ajaxurl);
                 }

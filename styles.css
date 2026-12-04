@@ -4847,7 +4847,8 @@
    so the label stays hidden in a theme that does not define it. The markup used to rely on
    Bootstrap's .sr-only, which Moodle 5.1 moved into its deprecated Bootstrap 4
    compatibility layer. */
-.aigrader-container .aigrader-sr-only {
+.aigrader-container .aigrader-sr-only,
+.aigrader-report-container .aigrader-sr-only {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -5802,4 +5803,247 @@
 .aigrader-container .aigrader-language-select,
 .aigrader-container .mds-select:has(.aigrader-language-select) {
     margin-block: var(--mds-spacing-md);
+}
+
+/* 5.3.0: site pause, setup panel, responsible AI guidance, queue paging, suggestion accuracy, BYOK state. */
+
+.aigrader-container .aigrader-setup {
+    margin: 0 0 16px;
+    background-color: var(--ag-surface);
+    border: 1px solid var(--ag-line);
+    border-radius: var(--ag-radius);
+}
+
+.aigrader-container .aigrader-setup-summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px 14px;
+    padding: 12px 16px;
+    cursor: pointer;
+    list-style: none;
+}
+
+.aigrader-container .aigrader-setup-title {
+    font-weight: 700;
+    color: var(--ag-ink);
+}
+
+.aigrader-container .aigrader-setup-hint {
+    font-size: 0.8125rem;
+    color: var(--ag-ink-2);
+}
+
+.aigrader-container .aigrader-setup-body {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding: 0 16px 16px;
+}
+
+.aigrader-container .aigrader-setup-summary::-webkit-details-marker {
+    display: none;
+}
+
+.aigrader-container .aigrader-setup-summary::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    margin-right: 4px;
+    border-right: 2px solid var(--ag-ink-2);
+    border-bottom: 2px solid var(--ag-ink-2);
+    transform: rotate(-45deg);
+    transition: transform 0.15s ease;
+    align-self: center;
+}
+
+.aigrader-container .aigrader-setup[open] > .aigrader-setup-summary::before {
+    transform: rotate(45deg);
+}
+
+.aigrader-container.aigrader-paused .aigrader-grade-btn,
+.aigrader-container.aigrader-paused #aigrader-gradeall-btn {
+    display: none;
+}
+
+.aigrader-container .aigrader-paused-notice {
+    margin: 0 0 var(--mds-spacing-md);
+}
+
+.aigrader-container .aigrader-responsible {
+    margin: var(--mds-spacing-md) 0 0;
+    padding: var(--mds-spacing-md) var(--mds-spacing-lg);
+}
+
+.aigrader-container .aigrader-responsible .aigrader-section-title i {
+    color: var(--ag-link, var(--bs-link-color, #0f6cbf));
+}
+
+.aigrader-container .aigrader-responsible-list {
+    margin: var(--mds-spacing-xs) 0 0;
+    padding-left: var(--mds-spacing-lg);
+    font-size: 0.875rem;
+    color: var(--ag-ink-2);
+}
+
+.aigrader-container .aigrader-responsible-list li + li {
+    margin-top: var(--mds-spacing-xxs);
+}
+
+.aigrader-report-container .aigrader-stat-tile-detail {
+    margin-top: var(--mds-spacing-xxs);
+    font-size: 0.8125rem;
+    color: var(--ag-ink-3);
+}
+
+.aigrader-container .aigrader-queue-summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--mds-spacing-sm) var(--mds-spacing-lg);
+    margin: var(--mds-spacing-md) 0 var(--mds-spacing-xs);
+    font-size: 0.875rem;
+    color: var(--ag-ink-2);
+}
+
+.aigrader-container .aigrader-queue-count {
+    font-weight: 600;
+    color: var(--ag-ink);
+}
+
+.aigrader-container .aigrader-perpage {
+    margin-left: auto;
+}
+
+.aigrader-container .aigrader-perpage form {
+    display: flex;
+    align-items: center;
+    gap: var(--mds-spacing-xs);
+}
+
+.aigrader-container .aigrader-perpage label {
+    margin: 0;
+}
+
+.aigrader-container .aigrader-perpage select {
+    min-height: 34px;
+    padding-top: 0;
+    padding-bottom: 0;
+    border-radius: var(--lx-radius-control, 6px);
+}
+
+.aigrader-report-container .aigrader-accuracy-intro {
+    max-width: 72ch;
+    margin: 0 0 var(--mds-spacing-sm);
+    font-size: 0.875rem;
+    color: var(--ag-ink-2);
+}
+
+.aigrader-byok .aigrader-byok-state {
+    margin-bottom: 0.5rem;
+}
+
+.aigrader-byok .mds-badge--has-icon {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+}
+
+.aigrader-byok p {
+    max-width: 44rem;
+}
+
+.aigrader-byok .mds-badge {
+    padding: 0.25rem 0.625rem;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    font-size: 0.8125rem;
+    font-weight: 600;
+}
+
+.aigrader-byok .mds-badge--success {
+    background-color: var(--mds-bg-feedback-success-light, #eef6ee);
+    border-color: var(--mds-border-feedback-success, #c2dcc1);
+    color: var(--mds-text-feedback-success, #2c6629);
+}
+
+.aigrader-byok .mds-badge--warning {
+    background-color: var(--mds-bg-feedback-warning-light, #fef7ec);
+    border-color: var(--mds-border-feedback-warning, #f6d9ab);
+    color: var(--mds-text-feedback-warning, #7a4d0b);
+}
+
+.aigrader-byok .mds-badge--secondary {
+    background-color: var(--mds-bg-feedback-secondary-light, #f1f3f5);
+    border-color: var(--mds-border-feedback-secondary, #dee2e6);
+    color: var(--mds-text-feedback-secondary, #343a40);
+}
+
+[data-bs-theme="dark"] .aigrader-byok .mds-badge--success {
+    background-color: rgba(93, 149, 91, 0.16);
+    border-color: rgba(93, 149, 91, 0.4);
+    color: #aecaad;
+}
+
+[data-bs-theme="dark"] .aigrader-byok .mds-badge--warning {
+    background-color: rgba(240, 173, 78, 0.12);
+    border-color: rgba(240, 173, 78, 0.38);
+    color: #f6ce95;
+}
+
+[data-bs-theme="dark"] .aigrader-byok .mds-badge--secondary {
+    background-color: #2c333a;
+    border-color: #3a424a;
+    color: #c4c9cf;
+}
+
+[data-bs-theme="dark"] .aigrader-byok .mds-btn.btn-primary {
+    --bs-btn-bg: #2d74b5;
+    --bs-btn-border-color: #2d74b5;
+    --bs-btn-hover-bg: #2668a3;
+    --bs-btn-hover-border-color: #2668a3;
+    --bs-btn-active-bg: #215c91;
+    --bs-btn-active-border-color: #215c91;
+    background-color: #2d74b5;
+    border-color: #2d74b5;
+    color: #fff;
+}
+
+/* The loading overlay sits outside .aigrader-container, so it is styled on its own: hidden until
+   the grader module marks it visible, then a fixed layer over the page. */
+.aigrader-loading-overlay {
+    display: none;
+}
+
+.aigrader-loading-overlay.is-visible {
+    position: fixed;
+    inset: 0;
+    z-index: 1050;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: rgba(255, 255, 255, 0.7);
+}
+
+[data-bs-theme="dark"] .aigrader-loading-overlay.is-visible {
+    background-color: rgba(0, 0, 0, 0.55);
+}
+
+.aigrader-loading-overlay .aigrader-loading-content {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    padding: 16px 20px;
+    background-color: var(--bs-body-bg, #fff);
+    border-radius: 8px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
+}
+
+.aigrader-loading-overlay .aigrader-loading-spinner {
+    width: 20px;
+    height: 20px;
+    border: 2px solid #d0d5dd;
+    border-top-color: #0f6cbf;
+    border-radius: 50%;
+    animation: aigrader-spin 0.7s linear infinite;
 }

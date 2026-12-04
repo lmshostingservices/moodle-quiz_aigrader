@@ -20,7 +20,7 @@ namespace quiz_aigrader\report;
  * Report service for generating grader activity reports.
  *
  * @package    quiz_aigrader
- * @copyright  2025 Essay Grader AI
+ * @copyright  2026 LMS Hosting Services
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class service {
@@ -175,6 +175,121 @@ class service {
         $secs = $seconds % MINSECS;
 
         return sprintf('%02d:%02d:%02d', $hours, $minutes, $secs);
+    }
+
+    /**
+     * How often graders changed what the AI suggested, for human oversight and monitoring.
+     *
+     * Read from the decision record, so it covers exactly the approvals made with the plugin.
+     * A rate near zero can mean graders accept suggestions without checking them; a high
+     * rate can mean the suggestions are off. Either is worth a look (EU AI Act, Articles 14
+     * and 26(5)).
+     *
+     * @param int $startdate Earliest approval time, inclusive.
+     * @param int $enddate Latest approval time, inclusive.
+     * @param int|null $graderid Only this grader's decisions, or all graders when null.
+     * @return array{decisions:int, markschanged:int, feedbackchanged:int}
+     */
+    public static function get_oversight_stats($startdate, $enddate, $graderid = null): array {
+        global $DB;
+        $params = ['startdate' => $startdate, 'enddate' => $enddate];
+        $graderwhere = '';
+        if ($graderid) {
+            $graderwhere = 'AND graderid = :graderid';
+            $params['graderid'] = $graderid;
+        }
+        $row = $DB->get_record_sql(
+            "SELECT COUNT(id) AS decisions,
+                    COALESCE(SUM(markchanged), 0) AS markschanged,
+                    COALESCE(SUM(feedbackchanged), 0) AS feedbackchanged
+               FROM {quiz_aigrader_decisions}
+              WHERE aimark IS NOT NULL
+                AND timecreated >= :startdate
+                AND timecreated <= :enddate
+                    $graderwhere",
+            $params
+        );
+        return [
+            'decisions' => (int)$row->decisions,
+            'markschanged' => (int)$row->markschanged,
+            'feedbackchanged' => (int)$row->feedbackchanged,
+        ];
+    }
+
+    /**
+     * How closely the AI's suggested marks matched the marks graders approved, by learner language.
+     *
+     * The evidence for the accuracy declared in the instructions for use (EU AI Act, Articles 13(3)(b)
+     * and 15), read from real decisions on this site. Split by the learner's language so a
+     * difference for second-language writers shows up.
+     *
+     * @param int $startdate Earliest approval time, inclusive.
+     * @param int $enddate Latest approval time, inclusive.
+     * @param int|null $graderid Only this grader's decisions, or all graders when null.
+     * @return array[] One row per language: lang, decisions, avgdiff (share of the mark, 0 to 1),
+     *                 aihigher, ailower. Sorted by number of decisions, largest first.
+     */
+    public static function get_accuracy_stats($startdate, $enddate, $graderid = null): array {
+        global $DB;
+        $params = ['startdate' => $startdate, 'enddate' => $enddate];
+        $graderwhere = '';
+        if ($graderid) {
+            $graderwhere = 'AND d.graderid = :graderid';
+            $params['graderid'] = $graderid;
+        }
+        // Suggestions made on the site's own AI (Bring your own API key) are logged as "own-ai:<source>", so
+        // they are compared separately from LMS Labs: a new model needs its own accuracy evidence.
+        $ai = "CASE WHEN d.modelversion LIKE 'own-ai%' THEN d.modelversion ELSE 'lmslabs' END";
+        $rs = $DB->get_recordset_sql(
+            "SELECT u.lang,
+                    $ai AS ai,
+                    COUNT(d.id) AS decisions,
+                    SUM(ABS(d.finalmark - d.aimark) / d.maxmark) AS sumdiff,
+                    SUM(CASE WHEN d.aimark > d.finalmark + 0.001 THEN 1 ELSE 0 END) AS aihigher,
+                    SUM(CASE WHEN d.aimark < d.finalmark - 0.001 THEN 1 ELSE 0 END) AS ailower
+               FROM {quiz_aigrader_decisions} d
+               JOIN {user} u ON u.id = d.userid
+              WHERE d.aimark IS NOT NULL
+                AND d.finalmark IS NOT NULL
+                AND d.maxmark > 0
+                AND d.timecreated >= :startdate
+                AND d.timecreated <= :enddate
+                    $graderwhere
+           GROUP BY u.lang, $ai",
+            $params
+        );
+        $out = [];
+        foreach ($rs as $row) {
+            $n = (int)$row->decisions;
+            $out[] = [
+                'lang' => (string)$row->lang,
+                'ai' => (string)$row->ai,
+                'decisions' => $n,
+                'avgdiff' => $n > 0 ? (float)$row->sumdiff / $n : 0.0,
+                'aihigher' => (int)$row->aihigher,
+                'ailower' => (int)$row->ailower,
+            ];
+        }
+        $rs->close();
+        usort($out, function ($a, $b) {
+            return $b['decisions'] <=> $a['decisions'];
+        });
+        return $out;
+    }
+
+    /**
+     * A readable name for the AI that made suggestions, from the value logged on the decision.
+     *
+     * @param string $ai "lmslabs", or "own-ai:<source or vendor>".
+     * @return string
+     */
+    public static function ai_label(string $ai): string {
+        if ($ai === 'lmslabs' || strpos($ai, 'own-ai') !== 0) {
+            return get_string('accuracy_ai_lmslabs', 'quiz_aigrader');
+        }
+        $names = ['moodle' => 'Moodle AI', 'anthropic' => 'Anthropic', 'openai' => 'OpenAI', 'gemini' => 'Google Gemini'];
+        $which = substr($ai, strlen('own-ai:'));
+        return get_string('accuracy_ai_own', 'quiz_aigrader', $names[$which] ?? ($which !== '' ? $which : '-'));
     }
 
     /**

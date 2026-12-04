@@ -15,12 +15,26 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * AI Grader quiz report plugin entrypoint.
- *
- * This file exists for Moodle's plugin autodiscovery.
- * The pluginname string is loaded from lang/en/quiz_aigrader.php.
+ * Event observers: remove the plugin's records when what they describe is deleted.
  *
  * @package    quiz_aigrader
- * @copyright  2026 LMS-Labs
+ * @copyright  2026 LMS Hosting Services
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+
+defined('MOODLE_INTERNAL') || die();
+
+$observers = [
+    [
+        'eventname' => '\core\event\course_module_deleted',
+        'callback' => '\quiz_aigrader\local\cleanup::course_module_deleted',
+    ],
+    [
+        'eventname' => '\mod_quiz\event\attempt_deleted',
+        'callback' => '\quiz_aigrader\local\cleanup::attempt_deleted',
+    ],
+    [
+        'eventname' => '\core\event\user_deleted',
+        'callback' => '\quiz_aigrader\local\cleanup::user_deleted',
+    ],
+];

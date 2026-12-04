@@ -1,5 +1,166 @@
 # Changelog
 
+## 5.3.0 - 2026-12-04
+
+Version: `2026120400`. Built on 5.1.8: everything in 5.1.1 to 5.1.8 is included, along with the
+never-released 5.2.0 below. The upgrade step that encrypts a stored API key now runs at
+`2026120400`, so sites coming from 5.1.8 get it. No database schema changes.
+
+## Added: bring your own API key
+
+- **Bring your own API key (BYOK).** With an LMS Labs BYOK subscription (USD $500 plus GST a year
+  for this plugin, or the All plugins plan) and AI Grader Central Config (local_aiconfig 1.1.0 or later) set so
+  Text runs on Moodle AI or the site's own key, essays are graded on the site itself with the same
+  prompt, rubric rules and feedback format as LMS Labs credits. The learner's answer goes from the
+  site straight to the site's own AI provider. No credits are used, the credit balance shows as
+  unlimited, and no Client Portal usage is reported for those grades. If the provider fails, the
+  grader sees a clear message and no credits are spent as a fallback.
+- Privacy metadata for the question and answer sent to the site's own AI provider.
+- A **Bring your own API key** panel in the plugin settings shows where the site stands (not
+  subscribed, subscribed but on credits, using your own AI) and links to subscribe for this plugin
+  alone at US$500 plus GST a year. The grading screen shows *AI: Your own key* instead of a credit
+  count.
+- Every decision records which AI made the suggestion (`own-ai:<provider>`), and Suggestion
+  accuracy is split by the AI used, so a site can compare its own AI with LMS Labs (EU AI Act,
+  Articles 12 and 15).
+- Known limitation: reference documents uploaded to LMS Labs are only used when grading on credits.
+
+## Fixed: grading service failures
+
+- A refused key, a server error or a reply with no readable score was shown as a suggested mark
+  of zero with an Approve button. It is now an error that says what went wrong, and the row stays
+  ready to grade.
+- "Grade all essays" stops at the first failure that would repeat for every essay (key refused,
+  no credits, suggestions paused, service down) and says why. When only some fail, it reports how
+  many were graded and how many were not, instead of reporting all as graded.
+- Running out of credits now shows the credits message.
+
+## Fixed: activity report dates
+
+- **Activity report stopped at the time a filter was applied.** Choosing an end date of today saved
+  that exact time, so approvals made later the same day were left out of the report until the
+  date was changed. Today now means "up to now", and the report keeps rolling forward.
+
+## Added: suggestion accuracy
+
+- The activity report shows how the AI's suggested marks compared with the marks graders approved,
+  by learner language: approved suggestions, average difference (as a share of the full mark), and
+  how often the AI was higher or lower. This is the accuracy evidence for the instructions for use
+  (EU AI Act, Articles 13 and 15), and shows whether second-language writers are marked differently.
+
+## Large cohorts, accessibility
+
+- The grading queue is paged: 50 responses by default (25, 50, 100 or 250), with Moodle's paging
+  bar. With 1,000 learners the page went from 16.6 MB and 3.7 s to 0.5 MB and 0.6 s; database
+  queries stay flat as the cohort grows. Press Enter in the search box to search every page.
+- Timeouts say the service took too long, instead of pointing at firewall settings.
+- Accessibility: no axe-core WCAG 2.2 AA violations on any screen, light or dark. Fixed: a
+  missing button name, a skipped heading level, an unlabelled feedback box, dark-mode button
+  contrast (white on blue now 4.9:1) and blue text on dark surfaces. The statistics panel opens
+  from the keyboard, and every control shows a visible focus ring.
+
+## Wording and learner card
+
+- Labels are in sentence case, as Moodle asks ("Approve and save to gradebook", "Grading time
+  statistics"), and the learner's feedback sections read "What you did well", "What needs
+  improvement" and "Next steps".
+- The learner feedback heading no longer says "your grading criteria" (it read as the learner's own
+  criteria); it now says "marked against the criteria for this question". Older feedback with the
+  previous wording is still recognised.
+- The learner feedback card keeps its look in every theme: its layout table carries its own border
+  reset, so Boost's table borders no longer show inside it.
+
+## Security and privacy
+
+- Approved feedback is cleaned on the server before it is saved, because Moodle shows question
+  comments without cleaning them again. The learner feedback card was rebuilt from markup that
+  survives cleaning (no SVG or flex layout), so it looks the same.
+- The learner notice cannot be suppressed by feedback that already contains an element of its
+  class, and a suggestion made for an earlier attempt is no longer treated as AI help on a later one.
+- The API key is stored encrypted (existing keys are encrypted on upgrade) and is no longer written
+  into the settings page. The service address must use https (plain http only to this machine),
+  and redirects are never followed, so the key cannot be forwarded to another host.
+- Records are removed when the quiz, attempt or user they describe is deleted, with a daily task
+  for what Moodle's events do not cover (a quiz deleted with its course, a course reset). When a
+  grader is deleted, the learner's decision record stays, without the grader.
+- Privacy metadata now lists every stored field and everything sent to the grading service.
+- Write actions are accepted only as POST; the unused legacy approve action was removed; grading
+  statistics, which cover the whole course, need a course-level capability; service replies are
+  reduced to known, cleaned fields before they reach the browser; unused code removed.
+
+## Added: responsible AI (EU AI Act)
+
+- Learners are told when AI drafted their feedback (only when the service made a suggestion for that response): one line, in the learner's language, naming the grader who approved it. Added on the server at approval, marked with the class `quiz-aigrader-ai-notice`. On by default (setting *Tell learners when AI drafted their feedback*).
+- New setting *Pause AI suggestions* stops every suggestion on the site at once; graders keep marking by hand and the AI Grade buttons are hidden while paused.
+- "Using AI suggestions well" panel on the grading screen: responsibility, limits, bias, criteria and how to report problems.
+- Activity report: new "Marks changed by graders" tile for human oversight.
+- Wording: the plugin now says "grader" throughout, where it mixed "assessor" and "grader".
+- New `docs/eu-ai-act.md`: classification, dates, provider and deployer duties, feature matrix and instructions for use.
+
+## Changed
+- **Moodle Design System throughout.** Every button is an MDS Button (primary, secondary, ghost,
+  outline-primary, outline-danger; md by default, lg beside 42px fields), every status an MDS Badge
+  and every message an MDS Alert. Colours, radii, spacing and type come from MDS tokens; the
+  plugin's own `--ag-*` tokens are now aliases of the MDS semantic tokens.
+- **Moodle blue and Font Awesome.** The Google-blue accent is replaced by Moodle blue (#0f6cbf),
+  and the inline SVG icons on the grading screens by Font Awesome 6, the icon set Moodle ships.
+  The feedback written to the learner keeps its inline styles, as before.
+- **Row status is a badge**: Pending, Grading, Graded, Approved and Mark by hand each have their
+  own MDS Badge variant. Question numbers, attempt numbers, document status, criteria counts and
+  the feedback language are badges too.
+- **Fields** follow the MDS Input: 42px, 8px radius, a darker border on hover and a soft focus halo.
+- **Dropdowns** carry Moodle's own select classes, so the theme draws the same chevron as core on
+  every supported version (4.4 to 5.3).
+- **Confirmations are Moodle toasts** (`core/toast`) and disappear by themselves; problems are MDS
+  danger or warning alerts and stay until dismissed, so an error is never gone before it is read.
+- The submitted-date notice is an MDS info alert.
+
+### Added
+- **Dark mode on Moodle 5.3.** From 5.3 core ships the MDS tokens and a dark palette, and the plugin
+  uses them, so it follows the site's light or dark colour mode. On earlier releases the plugin
+  supplies the tokens itself (`\quiz_aigrader\local\design`, class `aigrader-mds-fallback`).
+- The MDS Button, Badge, Alert and Close button styles (@moodlehq/design-system 5.5.0, GPL-3.0),
+  scoped to the plugin's containers so they never restyle the rest of the site. Moodle does not
+  allow `data:` URLs in CSS, so their icons are Font Awesome glyphs in the markup.
+- PHPUnit tests for the design system support. 159 tests in total.
+
+## 5.2.0 - 2026-11-24 (not released; included in 5.3.0)
+
+Version: `2026112400`. Every recommendation from the 5.1.0 production readiness audit, built and
+tested on Moodle 5.1 and 5.3. No database changes. **Needs the LMS Labs grading service from
+23 November 2026 or later**, which accepts the API key as a Bearer header.
+
+### Security
+- **The API key never travels in a URL or a request body.** It is sent only as an
+  `Authorization: Bearer` header, so proxy and server access logs cannot keep it.
+- **Approving a mark is a Moodle web service** (`quiz_aigrader_approve_mark`), called through
+  `core/ajax`. Moodle checks the session, the login and every parameter's type before the
+  plugin's own capability, group and attempt checks run. The approval logic moved out of
+  `ajax.php` into `\quiz_aigrader\local\approval`, shared by both paths.
+
+### Added
+- Behat features: the marking queue for an editing teacher, separate groups for an assessor,
+  and the folded setup panel.
+- End-to-end PHPUnit tests for approval: gradebook, decision record, out-of-range marks, other
+  groups, unfinished attempts and learners. 157 tests in total.
+- CI runs on Moodle 5.3 (PostgreSQL 17 and MariaDB 11.4) as well as 4.4 to 5.2 and main.
+
+### Changed
+- **The marking queue comes first.** Grading statistics, reference documents and extra AI
+  instructions fold under one "Grading setup and statistics" line, remembered per browser.
+- The marking queue is rendered from a Mustache template (`quiz_aigrader/queue`), so themes can
+  override it. The hidden copy of every raw answer was dropped, halving the page for large cohorts.
+- **One feedback language list** for the site default and every quiz (58 languages), named in the
+  viewer's own language from Moodle's language and country lists. The language pill on a
+  suggestion now names the quiz's feedback language, not the assessor's interface language.
+- One product name (AI Essay Grader) and one copyright holder (LMS Hosting Services) throughout.
+- CI workflow no longer carries jobs for another plugin. The unused `quiz_aigrader.php` stub is gone.
+
+### Fixed
+- Images and files a learner embedded in an essay now show on the marking card instead of a
+  broken placeholder.
+- A second element with the same id on each card (`grade-<row>`) was removed.
+
 ## 5.1.8
 
 A visual audit of every control on every screen. Nothing about marking, marks, settings or the

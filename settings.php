@@ -15,7 +15,7 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Settings for AI Grader quiz report plugin.
+ * Settings for AI Essay Grader quiz report plugin.
  *
  * The settings page is created and added to the admin tree here, then $settings is set to null
  * so that Moodle's post-include add is skipped and the page is not added twice. The admin tree
@@ -25,7 +25,7 @@
  * /admin/settings.php?section=quiz_aigrader locates the page by that name.
  *
  * @package    quiz_aigrader
- * @copyright  2025 Essay Grader AI
+ * @copyright  2026 LMS Hosting Services
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
@@ -83,7 +83,7 @@ if ($ADMIN->fulltree) {
 
     $fallbacknotice = $centralconfiginstalled ? ' ' . get_string('centralconfig_fallback', 'quiz_aigrader') : '';
 
-    $settingspage->add(new admin_setting_configtext(
+    $settingspage->add(new \quiz_aigrader\admin\setting_serviceurl(
         'quiz_aigrader/apiurl',
         get_string('apiurl', 'quiz_aigrader'),
         get_string('apiurl_desc', 'quiz_aigrader'),
@@ -99,16 +99,11 @@ if ($ADMIN->fulltree) {
         PARAM_TEXT
     ));
 
-    $settingspage->add(new admin_setting_configpasswordunmask(
+    // Stored encrypted with the site's key, and never written back into the page.
+    $settingspage->add(new admin_setting_encryptedpassword(
         'quiz_aigrader/apikey',
         get_string('apikey', 'quiz_aigrader'),
-        get_string('apikey_desc', 'quiz_aigrader') . $fallbacknotice,
-        '',
-        // An API key is an opaque credential. Any param cleaning could silently alter or
-        // truncate it, so it is stored exactly as issued.
-        // phpcs:ignore moodle.Commenting.InlineComment.NotCapital
-        PARAM_RAW, // pipeline-ignore: PARAM_RAW - opaque API credential.
-        255
+        get_string('apikey_desc', 'quiz_aigrader') . $fallbacknotice
     ));
 
     $settingspage->add(new admin_setting_configcheckbox(
@@ -157,20 +152,7 @@ if ($ADMIN->fulltree) {
         get_string('default_feedback_language', 'quiz_aigrader'),
         get_string('default_feedback_language_desc', 'quiz_aigrader'),
         'learner',
-        [
-            'learner' => get_string('language_learner', 'quiz_aigrader'),
-            'en'      => get_string('language_en', 'quiz_aigrader'),
-            'es'      => get_string('language_es', 'quiz_aigrader'),
-            'fr'      => get_string('language_fr', 'quiz_aigrader'),
-            'ar'      => get_string('language_ar', 'quiz_aigrader'),
-            'zh'      => get_string('language_zh', 'quiz_aigrader'),
-            'ja'      => get_string('language_ja', 'quiz_aigrader'),
-            'th'      => get_string('language_th', 'quiz_aigrader'),
-            'vi'      => get_string('language_vi', 'quiz_aigrader'),
-            'hi'      => get_string('language_hi', 'quiz_aigrader'),
-            'id'      => get_string('language_id', 'quiz_aigrader'),
-            'pt'      => get_string('language_pt', 'quiz_aigrader'),
-        ]
+        ['learner' => get_string('language_learner', 'quiz_aigrader')] + \quiz_aigrader\local\formatter::feedback_languages()
     ));
 
     // Whether assessors may upload marking guides at all. Some RTOs keep rubrics inside
@@ -182,17 +164,27 @@ if ($ADMIN->fulltree) {
         1
     ));
 
-    // Marking criteria.
+    // Responsible AI.
     //
-    // How many criteria a question should have, and what happens to a question that has
-    // none. The range drives the advice shown to assessors and bounds any criteria the
-    // grading service derives; it never trims or merges criteria an assessor wrote.
-    // Responsible AI (EU AI Act). Grouped so a deployer can find the controls their own
-    // duties depend on, rather than hunting through the grading settings.
+    // Transparency to learners and a site-wide pause, for the EU AI Act and good practice
+    // anywhere. See \quiz_aigrader\local\transparency and docs/eu-ai-act.md.
+    $settingspage->add(new admin_setting_heading(
+        'quiz_aigrader/byok_heading',
+        get_string('byok_heading', 'quiz_aigrader'),
+        \quiz_aigrader\local\byok::settings_html()
+    ));
+
     $settingspage->add(new admin_setting_heading(
         'quiz_aigrader/responsibleai_heading',
         get_string('responsibleai_heading', 'quiz_aigrader'),
         get_string('responsibleai_heading_desc', 'quiz_aigrader')
+    ));
+
+    $settingspage->add(new admin_setting_configcheckbox(
+        'quiz_aigrader/learner_ai_notice',
+        get_string('learner_ai_notice_setting', 'quiz_aigrader'),
+        get_string('learner_ai_notice_setting_desc', 'quiz_aigrader'),
+        1
     ));
 
     // Art 15 and 26: the grading rules live in the service, so a site that must be able to
@@ -217,6 +209,11 @@ if ($ADMIN->fulltree) {
         0
     ));
 
+    // Marking criteria.
+    //
+    // How many criteria a question should have, and what happens to a question that has
+    // none. The range drives the advice shown to assessors and bounds any criteria the
+    // grading service derives; it never trims or merges criteria an assessor wrote.
     $settingspage->add(new admin_setting_heading(
         'quiz_aigrader/criteria_heading_settings',
         get_string('criteria_settings_heading', 'quiz_aigrader'),

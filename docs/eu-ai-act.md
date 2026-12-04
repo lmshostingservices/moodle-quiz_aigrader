@@ -1,120 +1,171 @@
-# AI Essay Grader and the EU AI Act
+# Essay Grader and the EU AI Act
 
-Provider: LMS Hosting Services. Component: `quiz_aigrader`. Written for release 5.0.7.
+How Essay Grader (`quiz_aigrader`) 5.3.0 lines up with the EU Artificial Intelligence Act,
+Regulation (EU) 2024/1689, as amended by the Digital Omnibus on AI, Regulation (EU) 2026/1744.
 
-This is the provider's own technical analysis of how the plugin sits against Regulation
-(EU) 2024/1689. It is not legal advice. Every statement about what the software does was
-checked against the code in this release; where something is not built yet, it says so.
+Status: 25 November 2026. This is the provider's technical analysis, not legal advice. Each
+organisation that uses Essay Grader in the EU should confirm its own position with its
+advisers.
 
-## 1. Classification
+## 1. Is Essay Grader high-risk?
 
-| Use | Classification | Why |
-|---|---|---|
-| Suggesting a mark and feedback for an essay question, which an assessor approves into the gradebook | **High risk**, Annex III 3(b) | It evaluates learning outcomes and the output counts towards a recorded result |
-| Per-criterion breakdown shown to the assessor | High risk, part of the same system | It drives the suggested mark |
-| Feedback shown to the learner after approval | High risk, same system; Article 50 transparency also applies | The learner receives AI-derived content |
-| Grading statistics for managers | Not separately classified | Reporting on decisions already made |
+Annex III, point 3(b) lists AI systems "intended to be used to evaluate learning outcomes" in
+education and vocational training as high-risk.
 
-Human review does not take the system out of Annex III (Commission draft guidance, May 2026),
-and the Article 6(3) exemptions are not relied on here. Emotion recognition of learners is
-prohibited under Article 5 and the plugin does not do it.
-
-## 2. Dates that matter
-
-| Duty | From |
+| How the site uses Essay Grader | Likely classification |
 |---|---|
-| Prohibitions and AI literacy (Art 4) | February 2025 |
-| Article 50 transparency | 2 August 2026 |
-| Machine-readable marking for systems already on the market (Art 50(2)) | 2 December 2026 |
-| Annex III high-risk duties | **2 December 2027** |
+| Marks count toward a grade, a unit result, a qualification or progression | **High-risk** (Annex III, 3(b)) |
+| Feedback only, with no effect on any recorded result (practice quizzes) | Not 3(b); transparency duties still apply |
+| Grader adopts the suggestion with no real review | Still high-risk. Human review does not change the classification |
 
-## 3. Who owes what
+Points that settle it:
 
-**The provider (LMS Hosting Services)**: risk management (Art 9), data governance (10),
-technical documentation (11 and Annex IV), logging by design (12), instructions for use (13),
-human oversight by design (14), accuracy, robustness and cybersecurity (15), quality
-management (17), conformity assessment by internal control (43, Annex VI), declaration of
-conformity (47), CE marking (48), EU database registration (49), post-market monitoring (72)
-and serious incident reporting (73).
+- The Commission's draft classification guidelines (19 May 2026) treat grading that counts
+  toward a final evaluation as within 3(b), and say that keeping a human in the loop does not
+  by itself take a system out of scope.
+- The Article 6(3) exemption ("narrow procedural task", "preparatory task") is hard to rely
+  on here: the suggestion is the substance of the evaluation, not a preparatory step.
+- Profiling of natural persons always keeps a system high-risk. Essay Grader evaluates
+  individual answers and does not build learner profiles; it should stay that way.
 
-**The deployer (the RTO, college or school running it)**: use it per the instructions and
-with competent oversight staff, make sure input data is relevant, monitor it and suspend it
-if something looks wrong and tell the provider, keep the logs for at least six months
-(Art 26), carry out a fundamental rights impact assessment if a public body (Art 27), and
-tell the people affected (Art 26(11)). Learners may ask for an explanation of a decision
-(Art 86).
+**Working position:** treat Essay Grader as a high-risk AI system whenever marks are recorded
+against a qualification. That is the safe reading and the one this document plans for.
 
-## 4. What is built, and which duty it supports
+## 2. Dates
 
-| Duty | Article | In the plugin |
+| Duty | Applies from |
+|---|---|
+| AI literacy (Article 4, softened by the Omnibus to "take measures") | Already applies |
+| Transparency duties (Article 50) | 2 August 2026 |
+| Machine-readable marking for systems already on the market (Article 50(2)) | 2 December 2026 |
+| Annex III high-risk duties, providers and deployers | **2 December 2027** |
+
+## 3. Who is responsible for what
+
+**LMS Hosting Services (provider)** places Essay Grader on the market under its own name.
+Provider duties (Articles 9 to 17, 43, 47 to 49), due by 2 December 2027:
+
+- risk management system across the life of the product (Art 9)
+- data governance for any data used to tune prompts or models (Art 10)
+- technical documentation and logs (Arts 11, 12)
+- instructions for use for deployers (Art 13; section 5 below is the basis)
+- design for human oversight (Art 14), accuracy and robustness (Art 15)
+- quality management system (Art 17)
+- conformity assessment (internal control under Annex VI for 3(b)), EU declaration of
+  conformity, CE marking, registration in the EU database (Arts 43, 47 to 49)
+- post-market monitoring and serious-incident reporting (Arts 72, 73)
+
+**The training organisation (deployer)** runs Essay Grader on its Moodle site. Deployer duties
+(Article 26, 27, 86):
+
+- use it in line with the instructions for use (26(1))
+- assign competent, trained people to oversee it (26(2), Art 4)
+- make sure the input (questions, criteria, documents) is relevant (26(4))
+- monitor it, and suspend it and tell the provider when it presents a risk (26(5))
+- keep the logs it generates for at least six months (26(6))
+- tell learners that a high-risk AI system is used in decisions about them (26(11))
+- give a clear explanation of the role the AI played on request (Art 86)
+- public bodies and bodies providing public services: fundamental rights impact
+  assessment before first use (Art 27)
+
+The AI model supplier (the model behind the LMS Labs grading service) carries the
+general-purpose AI model duties (Arts 53, 55), not the deployer.
+
+**Bring your own API key.** When a site grades on its own AI (Moodle AI or its own Anthropic,
+OpenAI or Google key), LMS Labs is still the provider of Essay Grader: the intended purpose,
+prompt, criteria rules, oversight features and logs are unchanged. What changes is the
+general-purpose model, which the deployer chooses and contracts for. The deployer then also:
+
+- uses only models that support structured (JSON) answers, with temperature 0, as Essay Grader
+  sets them (Art 26(1));
+- checks accuracy on its own AI before relying on it: the Suggestion accuracy report shows the
+  site's own AI and LMS Labs side by side, and every decision records which AI made the
+  suggestion (Arts 15, 26(5), 12);
+- covers the transfer of learners' answers to its AI provider in its own data protection
+  arrangements, since answers go from the site straight to that provider (GDPR; Privacy API
+  metadata lists it).
+
+LMS Labs designed this option and documents it here, so moving to the site's own AI is a change
+the provider planned for, not a substantial modification by the deployer (Articles 3(23) and
+25(1)(b)). Provider to confirm in the technical documentation and conformity assessment that
+the own-AI option, with its model requirements, is part of the assessed system.
+
+## 4. What the plugin does for each duty
+
+| Duty | Article | How Essay Grader supports it |
 |---|---|---|
-| Nothing reaches a record without a person | 14 | `manual_grade()` and the gradebook write both sit inside the `approve` action. An AI suggestion alone changes no record |
-| The approver can change it first | 14 | The mark and feedback are editable before approval; `markchanged` and `feedbackchanged` record whether they were |
-| Guard against rubber-stamping | 14(4)(b) | **Minimum review time** with a countdown on the approve button; `reviewseconds` is stored on every decision |
-| Reasons the reviewer can read | 14(4)(c), 86 | Per-criterion breakdown with the criteria named, plus the feedback the learner will receive |
-| Control over the input | 26(4) | Criteria are read from the question's own marking guidance; an assessor may confirm them, and `criteriasource` and `graderinfohash` record what was used |
-| Stop using the AI, keep assessing | 26(5) | **Pause AI marking across this site** (new in 5.0.7). No new suggestions are requested and no credit is spent; assessors carry on by hand |
-| Evidence of real oversight | 14, 26(5) | `aimark` beside `finalmark` and `aifeedback` beside `finalfeedback`, so the proportion of AI output a person changed can be measured |
-| Decision log | 12, 26(6) | `quiz_aigrader_decisions`: learner, assessor, AI mark, final mark, both feedback texts, criteria met, criteria source, model or prompt version, request id, review seconds, human-review flag, the assessor's stated reason, and the time |
-| Acknowledgement on long attempt runs | 14 | `humanreview_attempt_threshold`: approving asks the assessor for a reason, stored on the decision |
-| Telling the learner | 26(11), 50 | Notification to the learner when their work has been marked and approved, on by default; 5.0.7 also says so in the queue when it is switched off |
-| Holding one version of the grading rules | 15, 26 | **Pin the grading rules to one version** (new in 5.0.7), with a mismatch reported on the card. Empty by default; needs service support to take effect |
-| Data minimisation | GDPR | The grading service receives the question, the learner's answer, the marks, the marking guidance and attempt context. **No learner name, username or email is sent.** Declared through the Moodle privacy API as an external location |
+| Human oversight by design | 14 | Nothing reaches the gradebook until a grader approves it. The grader can change the mark and the feedback first |
+| Logs say which AI suggested | 12 | Every decision records the model: the LMS Labs model version, or `own-ai:<provider>` when the site grades on its own AI. Suggestion accuracy is split by the AI used |
+| Oversight from the dashboard | 14, 26(5) | The AI Essay Grader dashboard block (block_aigrader_dashboard 2.5.0) puts overdue essays first with how long they have waited, reminds graders that AI suggestions are drafts until approved, and shows when AI suggestions are paused. It shows no AI output and never changes a mark |
+| Guard against automation bias | 14(4)(b) | Minimum review time before Approve unlocks; acknowledgement step; review time logged per decision |
+| Understand and interpret the output | 14(4)(c), 86 | Per-criterion breakdown against confirmed criteria; the grader sees why each mark was suggested |
+| Input relevant to the purpose | 26(4) | Marking criteria check: criteria are proposed from the question and must be confirmed before they are used |
+| Monitor and suspend | 26(5) | **New:** site-wide *Pause AI suggestions* setting. **New:** "Marks changed by graders" tile on the activity report, to spot rubber-stamping or drifting suggestions |
+| Logs kept at least six months | 12, 26(6) | Every approval is stored in `quiz_aigrader_decisions`: AI mark and feedback, final mark and feedback, who approved, when, review time, criteria, model version, request ID. Kept until the site deletes it |
+| Tell learners | 26(11), 50 | **New:** *Tell learners when AI drafted their feedback* (on by default) adds a line to feedback the AI drafted, in the learner's language, naming the approving grader |
+| Machine-readable marking | 50(2) | The notice carries the class `quiz-aigrader-ai-notice`, and the decision record marks each result as AI-assisted |
+| Explanation on request | 86 | The decision record and per-criterion feedback give the grader what they need to explain a result |
+| AI literacy | 4 | **New:** "Using AI suggestions well" panel on the grading screen: limits, bias, responsibility and how to report problems |
+| Accuracy and robustness | 15 | A service error, refused key, timeout or unreadable reply is shown as an error and never offered as a mark; suggested marks are clamped to the question's scale; "Grade all" stops on failures that would repeat and reports partial results honestly |
+| Cybersecurity | 15(5) | API key stored encrypted; https only; redirects never followed; every reply from the service is validated and cleaned before use; approved feedback cleaned on the server before it reaches the learner |
+| Privacy | GDPR | Moodle privacy API with complete metadata; learner names are not sent to the service; records removed when the quiz, attempt or user is deleted, with a daily clean-up for anything Moodle's events miss |
+| Accessibility | 16(l) | No WCAG 2.2 AA violations (axe-core) on any screen in light or dark mode; fully keyboard-operable |
 
-## 5. Still outstanding for the provider
+## 5. Instructions for use (basis for Article 13)
 
-These are not built and should not be described to a customer as if they were.
+**Intended purpose.** Essay Grader drafts a mark and written feedback for essay responses in
+Moodle quizzes, measured against the marking criteria a grader has confirmed for each question.
+A qualified grader reviews every draft and decides the mark. It is not intended to mark
+without human review, to rank or select learners, to detect cheating, or to profile learners.
 
-1. **The grading service does not yet honour a version pin.** From 5.0.7 a site can name the
-   version of the grading rules it wants, the plugin sends it, and a reply naming a different
-   version is reported on the card and kept on the decision record. The service side is not
-   built: until it is, the rules can still change for every site at once. This works against
-   Article 15 (the accuracy claims describe a system whose behaviour can change without
-   notice), against a deployer's Article 26 duty to monitor and suspend, and a change to the
-   grading rules may amount to a substantial modification under Article 43. **This is the
-   largest open item, and it is provider work, not plugin work.**
-2. Technical documentation to Annex IV, and the Article 13 instructions for use as a
-   published document.
-3. Risk management file (Art 9) and quality management system (Art 17).
-4. Conformity assessment, declaration, CE marking and EU database registration (Arts 43,
-   47, 48, 49), before 2 December 2027.
-5. Post-market monitoring plan and serious incident procedure (Arts 72, 73).
-6. Known-limits statement, including second-language and dialect effects on written answers.
-7. An AI-literacy panel in the interface (Art 4).
+**Known limits.**
 
-## 6. Instructions for use (draft)
+- It can miss points, misread an answer or state things that are not in it.
+- Accuracy can be lower for answers written in a second language, using local or workplace
+  terms, or very short or very long answers.
+- Its output is only as good as the confirmed criteria and reference documents.
+- Accuracy is measured on each site: the activity report's **Suggestion accuracy** panel shows,
+  for every learner language, how far the AI's suggested marks were from the marks graders
+  approved, and in which direction. Quote those figures, for a period of at least a few hundred
+  approvals, as the accuracy this site can expect.
+- It does not see diagrams, images or attachments in the response.
+- On the site's own AI (Bring your own API key), accuracy depends on the model chosen. Compare
+  it with LMS Labs in the Suggestion accuracy report, which splits results by the AI used,
+  before relying on it.
 
-**Intended purpose.** To suggest a mark and written feedback for an essay-type quiz question
-in Moodle, against marking guidance the question's author wrote, for an assessor to review,
-change if needed, and approve.
+**Human oversight.** Graders must read the learner's answer, not only the suggestion; change
+the mark and feedback whenever they do not match; and approve only what they would have
+marked themselves. Keep the minimum review time on. Review the "Marks changed by graders"
+figure regularly: near 0% can mean approvals without checking, a high figure can mean the
+criteria or the questions need attention.
 
-**Not intended for.** Deciding admission or progression; marking without review; proctoring
-or any monitoring of behaviour; any inference about a learner's emotions; or as the sole
-basis for a competency decision.
+**Suspend.** If suggestions look wrong, an administrator turns on *Pause AI suggestions*
+(Site administration > Plugins > Activity modules > Quiz > Essay Grader). Graders keep marking
+by hand. Report the problem to support@lmshostingservices.com.
 
-**Known limits.** Marking guidance written as free text may be read imperfectly, which is
-why the card says where the criteria came from. Answers by learners writing in an additional
-language, or in strong dialect, may be marked less consistently. The AI does not know the
-learner, the unit of competency, or anything outside what is sent with the request.
+**Logs.** Keep the decision records for at least six months, or longer if your assessment
+records policy requires (for Australian RTOs, follow your records retention obligations).
 
-**Human oversight.** Every suggestion must be read before approval. Set a minimum review time.
-Where the card says the criteria could not be read exactly, check the breakdown before
-approving. Where the breakdown carries confirmed criteria, the name of the person who
-confirmed them is shown.
+**Learners.** Keep *Tell learners when AI drafted their feedback* on. Add a line to your
+assessment information telling learners that AI assists marking and that a person decides
+every result, and how to ask for an explanation or a review.
 
-**How to suspend.** Site administration, plugins, quiz reports, AI Essay Grader: tick
-**Pause AI marking across this site**. Assessors can continue marking by hand. Tell the
-provider why.
+## 6. Provider work still to do before 2 December 2027
 
-**Logs.** Decisions are kept in `quiz_aigrader_decisions` for as long as the site keeps them.
-Deployers should retain them for at least six months (Art 26(6)).
+- Formal risk management file and quality management system
+- Accuracy figures across languages and answer types, from the Suggestion accuracy panel on
+  pilot sites, published in the instructions for use
+- Technical documentation to Annex IV
+- Internal-control conformity assessment, EU declaration of conformity, CE marking
+- Registration in the EU database
+- Post-market monitoring plan and incident reporting route
+- Agreement with the model supplier on the GPAI information the provider needs (Art 53(1)(b))
 
-**Telling learners.** Leave learner notifications on, and tell learners in your assessment
-information that AI assists marking and that a named assessor approves every result.
+## Sources
 
-## 7. Sources
-
-Regulation (EU) 2024/1689 (EUR-Lex); Regulation (EU) 2026/1744 (Digital Omnibus on AI, in
-force 27 July 2026); Commission draft guidelines on high-risk classification (19 May 2026);
-Commission guidance on Article 50 transparency and on AI literacy; the AI Act Service Desk.
-Re-check these before relying on this document: the dates and guidance move.
+- Regulation (EU) 2024/1689 (Artificial Intelligence Act), EUR-Lex:
+  https://eur-lex.europa.eu/eli/reg/2024/1689/oj
+- Regulation (EU) 2026/1744 (Digital Omnibus on AI), Official Journal of the EU
+- European Commission, draft guidelines on the classification of high-risk AI systems,
+  19 May 2026
+- European Commission, AI Act Service Desk: https://ai-act-service-desk.ec.europa.eu

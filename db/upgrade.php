@@ -15,15 +15,15 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * Database upgrade steps for AI Grader quiz report.
+ * Database upgrade steps for AI Essay Grader quiz report.
  *
  * @package    quiz_aigrader
- * @copyright  2025 Essay Grader AI
+ * @copyright  2026 LMS Hosting Services
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
 /**
- * Upgrade the AI Grader quiz report plugin.
+ * Upgrade the AI Essay Grader quiz report plugin.
  *
  * @param int $oldversion The old version of the plugin.
  * @return bool
@@ -383,6 +383,15 @@ function xmldb_quiz_aigrader_upgrade($oldversion) {
         unset_config('criteria_confirmation', 'quiz_aigrader');
 
         upgrade_plugin_savepoint(true, 2026112900, 'quiz', 'aigrader');
+    }
+
+    if ($oldversion < 2026120400) {
+        // Version 5.3.0: the API key is now stored encrypted. Encrypt a key saved by an earlier release.
+        $key = trim((string)get_config('quiz_aigrader', 'apikey'));
+        if ($key !== '' && !\quiz_aigrader\local\service_url::is_encrypted($key)) {
+            set_config('apikey', \core\encryption::encrypt($key), 'quiz_aigrader');
+        }
+        upgrade_plugin_savepoint(true, 2026120400, 'quiz', 'aigrader');
     }
 
     return true;

@@ -21,7 +21,7 @@
  * server checks everything again: this editor only makes a mistake visible before saving.
  *
  * @module     quiz_aigrader/criteria_editor
- * @copyright  2026 LMS Labs
+ * @copyright  2026 LMS Hosting Services
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 define([], function() {
@@ -139,7 +139,7 @@ define([], function() {
     function mdsField(field, label, extra) {
         const wrap = el('div', 'mds-input' + (extra ? ' ' + extra : ''));
         const labelrow = el('div', 'mds-input-label-row');
-        const lab = el('label', 'mds-input-label accesshide', label);
+        const lab = el('label', 'mds-input-label aigrader-sr-only', label);
         if (field.id) {
             lab.setAttribute('for', field.id);
         }
@@ -243,6 +243,8 @@ define([], function() {
         if (pill) {
             pill.textContent = confirmed ? str('criteriacheck_confirmed', criteria.length) : str('criteriacheck_toconfirm');
             pill.classList.toggle('aigrader-critcheck-pill-attention', !confirmed);
+            pill.classList.toggle('mds-badge--warning', !confirmed);
+            pill.classList.toggle('mds-badge--success', confirmed);
         }
 
         const cell = row.querySelector('.aigrader-critcheck-notescell');
@@ -281,6 +283,8 @@ define([], function() {
         if (button) {
             button.textContent = confirmed ? str('criteriacheck_editconfirmed') : str('criteriacheck_confirm');
             button.classList.toggle('aigrader-critcheck-review-primary', !confirmed);
+            button.classList.toggle('btn-outline-primary', !confirmed);
+            button.classList.toggle('btn-secondary', confirmed);
         }
         updateSummary();
     }

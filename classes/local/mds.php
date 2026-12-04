@@ -68,7 +68,7 @@ class mds {
         return \html_writer::div(
             \html_writer::div(
                 \html_writer::tag('label', $label, [
-                    'class' => 'mds-select-label' . ($hidelabel ? ' accesshide' : ''),
+                    'class' => 'mds-select-label' . ($hidelabel ? ' aigrader-sr-only' : ''),
                     'for' => $id,
                 ]),
                 'mds-select-label-row'
@@ -101,7 +101,7 @@ class mds {
         return \html_writer::div(
             \html_writer::div(
                 \html_writer::tag('label', $label, [
-                    'class' => 'mds-textarea-label' . ($hidelabel ? ' accesshide' : ''),
+                    'class' => 'mds-textarea-label' . ($hidelabel ? ' aigrader-sr-only' : ''),
                     'for' => $id,
                 ]),
                 'mds-textarea-label-row'
@@ -136,7 +136,7 @@ class mds {
         return \html_writer::div(
             \html_writer::div(
                 \html_writer::tag('label', $label, [
-                    'class' => 'mds-input-label' . ($hidelabel ? ' accesshide' : ''),
+                    'class' => 'mds-input-label' . ($hidelabel ? ' aigrader-sr-only' : ''),
                     'for' => $id,
                 ]),
                 'mds-input-label-row'

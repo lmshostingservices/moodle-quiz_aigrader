@@ -15,10 +15,10 @@
 // along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
 
 /**
- * AI Grader quiz report display class.
+ * AI Essay Grader quiz report display class.
  *
  * @package    quiz_aigrader
- * @copyright  2025 Essay Grader AI
+ * @copyright  2026 LMS Hosting Services
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
@@ -38,11 +38,11 @@ if (class_exists('\mod_quiz\local\reports\report_base')) {
 }
 
 /**
- * Main AI Grader quiz report class.
+ * Main AI Essay Grader quiz report class.
  */
 class quiz_aigrader_report extends quiz_aigrader_report_base {
     /**
-     * Display the AI Grader report.
+     * Display the AI Essay Grader report.
      *
      * @param stdClass $quiz The quiz record.
      * @param stdClass $cm The course module record.
@@ -124,6 +124,8 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
                 'language' => $userlang,
                 'defaultLanguage' => $userlang,
                 'minReviewTime' => $minreviewtime,
+                // Moodle's select class for this version (Bootstrap 4 or 5).
+                'selectClass' => \quiz_aigrader\local\design::select_class(true),
                 'fullMarksFeedback' => $fullmarksfeedback,
                 // Diagnostic logging is off unless the site is in developer debug mode.
                 // The module's log lines carry the graded response and the feedback with
@@ -159,8 +161,22 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
 
         $this->render_container_start();
         $this->render_header($quiz, $context);
+        $this->render_paused_notice();
+        // Setup and statistics fold away under one line, so the marking queue is the first thing
+        // an assessor sees. Until 5.2.0 three open panels sat above the first essay.
+        echo html_writer::start_tag('details', ['class' => 'aigrader-setup', 'id' => 'aigrader-setup']);
+        echo html_writer::tag(
+            'summary',
+            html_writer::span(get_string('setup_heading', 'quiz_aigrader'), 'aigrader-setup-title')
+                . html_writer::span(get_string('setup_hint', 'quiz_aigrader'), 'aigrader-setup-hint'),
+            ['class' => 'aigrader-setup-summary']
+        );
+        echo html_writer::start_div('aigrader-setup-body');
         $this->render_grading_stats();
         $this->render_document_section($quiz);
+        $this->render_responsible_use();
+        echo html_writer::end_div();
+        echo html_writer::end_tag('details');
         $this->render_action_buttons();
         $this->render_filter_bar($cm, $groupmode, $datefrom, $dateto);
         $this->render_essay_table($quiz, $cm, $context, $groupid, $forcegroupjoin, $datefrom, $dateto);
@@ -180,10 +196,57 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
     private function render_container_start() {
         global $CFG;
         $ajaxurl = $CFG->wwwroot . '/mod/quiz/report/aigrader/ajax.php';
-        echo html_writer::start_div('aigrader-container mds-premium', [
+        $classes = 'aigrader-container mds-premium' . (\quiz_aigrader\local\transparency::paused() ? ' aigrader-paused' : '');
+        echo html_writer::start_div($classes, [
             'id' => 'aigrader-root',
             'data-ajaxurl' => $ajaxurl,
         ]);
+    }
+
+    /**
+     * Say so, at the top of the report, when the site has paused AI suggestions.
+     *
+     * An MDS warning alert: graders need to know why the AI Grade buttons are gone and that
+     * marking by hand still works.
+     *
+     * @return void
+     */
+    private function render_paused_notice() {
+        if (!\quiz_aigrader\local\transparency::paused()) {
+            return;
+        }
+        echo html_writer::div(
+            '<span class="mds-alert-icon-wrap" aria-hidden="true"><span class="mds-alert-icon">'
+                . '<i class="fa-solid fa-circle-pause"></i></span></span>'
+                . '<div class="mds-alert-content"><div class="mds-alert-text" role="status">'
+                . html_writer::tag('p', get_string('aipaused_title', 'quiz_aigrader'), ['class' => 'mds-alert-title'])
+                . html_writer::tag('p', get_string('aipaused_message', 'quiz_aigrader'), ['class' => 'mds-alert-message'])
+                . '</div></div>',
+            'aigrader-paused-notice mds-alert alert mds-alert--warning alert-warning'
+        );
+    }
+
+    /**
+     * Guidance on using AI suggestions well, in the setup panel.
+     *
+     * Supports the AI literacy of the people who mark with the plugin (EU AI Act, Article 4):
+     * what the suggestion is, what it is not, and what the grader stays responsible for.
+     *
+     * @return void
+     */
+    private function render_responsible_use() {
+        $items = '';
+        foreach (['check', 'criteria', 'limits', 'bias', 'learners', 'report'] as $key) {
+            $items .= html_writer::tag('li', get_string('responsible_' . $key, 'quiz_aigrader'));
+        }
+        echo html_writer::start_div('aigrader-responsible ag-card');
+        echo html_writer::tag(
+            'h2',
+            '<i class="fa-solid fa-scale-balanced" aria-hidden="true"></i> ' . get_string('responsible_heading', 'quiz_aigrader'),
+            ['class' => 'aigrader-section-title']
+        );
+        echo html_writer::tag('ul', $items, ['class' => 'aigrader-responsible-list']);
+        echo html_writer::end_div();
     }
 
     /**
@@ -207,9 +270,7 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
 
         echo html_writer::start_div('aigrader-brand ag-flex-center ag-gap-lg');
         echo html_writer::start_div('aigrader-logo ag-flex-center');
-        echo '<svg class="ag-icon-lg ag-icon-fixed" xmlns="http://www.w3.org/2000/svg" width="28" height="28"'
-            . ' fill="none" stroke="white" stroke-width="2" viewBox="0 0 24 24"><path d="M12 20h9"/>'
-            . '<path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/></svg>';
+        echo '<i class="fa-solid fa-pen-nib ag-icon-lg" aria-hidden="true"></i>';
         echo html_writer::end_div();
         echo html_writer::tag('h1', get_string('pluginname', 'quiz_aigrader'), ['class' => 'aigrader-title']);
         echo html_writer::tag(
@@ -224,9 +285,7 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
             ['id' => 'aigrader-credits-badge']
         );
         echo html_writer::start_div('aigrader-credits-icon ag-flex-center');
-        echo '<svg class="ag-icon-fixed" xmlns="http://www.w3.org/2000/svg" width="12" height="12" fill="none"'
-            . ' stroke="white" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/>'
-            . '<path d="M12 6v12"/><path d="M8 10h8a2 2 0 1 1 0 4H10a2 2 0 0 0 0 4h6"/></svg>';
+        echo '<i class="fa-solid fa-coins ag-icon-xs" aria-hidden="true"></i>';
         echo html_writer::end_div();
         echo html_writer::tag(
             'span',
@@ -339,10 +398,7 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
         echo html_writer::start_div('aigrader-section-header', ['id' => 'aigrader-instructions-toggle']);
         echo html_writer::tag(
             'span',
-            '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="none" stroke="currentColor"'
-            . ' stroke-width="2" viewBox="0 0 24 24">'
-            . '<path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>'
-            . '<path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg> '
+            '<i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> '
             . get_string('extra_instructions', 'quiz_aigrader'),
             ['class' => 'aigrader-section-title']
         );
@@ -456,10 +512,7 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
         echo html_writer::start_div('aigrader-instructions-actions');
         echo html_writer::tag(
             'button',
-            '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" fill="none" stroke="currentColor"'
-            . ' stroke-width="2" viewBox="0 0 24 24">'
-            . '<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/>'
-            . '<polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg> '
+            '<i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> '
             . get_string('save_instructions', 'quiz_aigrader'),
             [
                 'id' => 'aigrader-save-instructions',
@@ -489,12 +542,17 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
         echo html_writer::start_div('aigrader-stats-box', ['id' => 'aigrader-stats-box']);
 
         // Header with toggle.
-        echo html_writer::start_div('aigrader-stats-header', ['id' => 'aigrader-stats-toggle']);
+        // A keyboard control as well as a click target: role, focus and the expanded state.
+        echo html_writer::start_div('aigrader-stats-header', [
+            'id' => 'aigrader-stats-toggle',
+            'role' => 'button',
+            'tabindex' => '0',
+            'aria-expanded' => 'true',
+            'aria-controls' => 'aigrader-stats-content',
+        ]);
         echo html_writer::tag(
             'span',
-            '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="none" stroke="currentColor"'
-            . ' stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/>'
-            . '<polyline points="12 6 12 12 16 14"/></svg> '
+            '<i class="fa-regular fa-clock" aria-hidden="true"></i> '
             . get_string('grading_time_stats', 'quiz_aigrader'),
             ['class' => 'aigrader-stats-title']
         );
@@ -887,9 +945,18 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
         echo html_writer::end_tag('form');
 
         if ($datefrom || $dateto) {
+            // An MDS info alert without a title: it says what the queue shows, nothing to act on.
             echo html_writer::div(
-                get_string('filter_saved_notice', 'quiz_aigrader', $this->describe_date_filter($datefrom, $dateto)),
-                'aigrader-date-filter-notice'
+                '<span class="mds-alert-icon-wrap" aria-hidden="true"><span class="mds-alert-icon">'
+                . '<i class="fa-solid fa-circle-info"></i></span></span>'
+                . '<div class="mds-alert-content"><div class="mds-alert-text" role="status">'
+                . html_writer::tag(
+                    'p',
+                    get_string('filter_saved_notice', 'quiz_aigrader', $this->describe_date_filter($datefrom, $dateto)),
+                    ['class' => 'mds-alert-message']
+                )
+                . '</div></div>',
+                'aigrader-date-filter-notice mds-alert alert mds-alert--info alert-info mds-alert--no-title'
             );
         }
     }
@@ -926,31 +993,33 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
     private function render_action_buttons() {
         echo html_writer::start_div('aigrader-actions ag-flex-center ag-flex-wrap ag-gap-md');
 
-        echo html_writer::tag(
-            'button',
-            '<svg class="ag-icon-sm ag-icon-fixed" xmlns="http://www.w3.org/2000/svg" width="16" height="16"'
-            . ' stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24">'
-            . '<polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/>'
-            . '<path d="M3.5 9A9 9 0 0 1 18.4 5L23 10M1 14l4.6 4.4A9 9 0 0 0 20.5 15"/></svg> '
-            . get_string('refresh_credits', 'quiz_aigrader'),
-            [
-                'id' => 'aigrader-refresh-btn',
-                'type' => 'button',
-                'class' => 'mds-btn btn btn-secondary mds-btn--size-md aigrader-btn aigrader-btn-secondary ag-btn-base',
-            ]
-        );
+        // On the site's own AI there are no credits to refresh.
+        if (!\quiz_aigrader\local\byok::enabled()) {
+            echo html_writer::tag(
+                'button',
+                '<svg class="ag-icon-sm ag-icon-fixed" xmlns="http://www.w3.org/2000/svg" width="16" height="16"'
+                . ' stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24">'
+                . '<polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/>'
+                . '<path d="M3.5 9A9 9 0 0 1 18.4 5L23 10M1 14l4.6 4.4A9 9 0 0 0 20.5 15"/></svg> '
+                . get_string('refresh_credits', 'quiz_aigrader'),
+                [
+                    'id' => 'aigrader-refresh-btn',
+                    'type' => 'button',
+                    'class' => 'mds-btn btn btn-secondary mds-btn--size-md aigrader-btn aigrader-btn-secondary ag-btn-base',
+                ]
+            );
+        }
 
         echo html_writer::tag(
             'button',
-            '<svg class="ag-icon-sm ag-icon-fixed" xmlns="http://www.w3.org/2000/svg" width="16" height="16"'
-            . ' stroke="currentColor" fill="none" stroke-width="2" viewBox="0 0 24 24">'
-            . '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10"/></svg> '
+            '<i class="fa-solid fa-bolt ag-icon-sm" aria-hidden="true"></i> '
             . get_string('grade_all', 'quiz_aigrader')
             . ' <span id="aigrader-essay-count"'
             . ' class="mds-badge mds-badge--pill mds-badge--secondary aigrader-count-badge">0</span>',
             [
                 'id' => 'aigrader-gradeall-btn',
                 'type' => 'button',
+                'title' => get_string('grade_all_hint', 'quiz_aigrader'),
                 'class' => 'mds-btn btn btn-primary mds-btn--size-md aigrader-btn aigrader-btn-primary ag-btn-base ag-btn-primary',
             ]
         );
@@ -963,7 +1032,7 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
             html_writer::tag(
                 'label',
                 get_string('search_student', 'quiz_aigrader'),
-                ['class' => 'mds-input-label accesshide', 'for' => 'aigrader-search']
+                ['class' => 'mds-input-label aigrader-sr-only', 'for' => 'aigrader-search']
             ),
             'mds-input-label-row'
         );
@@ -977,6 +1046,9 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
             'id' => 'aigrader-search',
             'class' => 'mds-input-field aigrader-search-input',
             'placeholder' => get_string('search_student', 'quiz_aigrader'),
+            'value' => optional_param('search', '', PARAM_TEXT),
+            'title' => get_string('search_hint', 'quiz_aigrader'),
+            'aria-label' => get_string('search_student', 'quiz_aigrader'),
         ]);
         echo html_writer::end_div();
         echo html_writer::end_div();
@@ -1025,7 +1097,7 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
         $datefrom = 0,
         $dateto = 0
     ) {
-        global $DB;
+        global $DB, $OUTPUT;
 
         // Separate groups without accessallgroups and no group membership means nothing is visible.
         if ($forcegroupjoin && $groupid <= 0) {
@@ -1077,7 +1149,7 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
                    AND qas.state = 'needsgrading'
                 $groupjoin
                 WHERE qza.quiz = :quizid
-                  AND qza.state IN ('finished','complete','gradedright','gradedwrong','gradedpartial')
+                  AND qza.state = 'finished'
                   AND q.qtype = 'essay'
                   AND NOT EXISTS (
                           SELECT 1
@@ -1094,6 +1166,10 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
             $this->render_empty_state($datefrom, $dateto);
             return;
         }
+
+        // Email addresses appear only where the site's identity fields include them and the
+        // assessor may see identity fields in this context.
+        $showemail = in_array('email', \core_user\fields::get_identity_fields($context), true);
 
         // RC5 fix: bulk-load users in one query instead of one get_user() call per student.
         $userids = array_unique(array_column(array_values($needsgrading), 'userid'));
@@ -1213,15 +1289,18 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
                     'maxmark' => (float)$record->maxmark,
                 ];
             }
-            $initials = core_text::substr($user->firstname, 0, 1) . core_text::substr($user->lastname, 0, 1);
 
             $rows[] = [
                 'rowid'        => $record->qubaid . '-' . $record->slot,
                 'questionid'   => (int)$record->questionid,
                 'userid'       => $record->userid,
-                'fullname'     => format_string(fullname($user), true, ['context' => $context]),
-                'email'        => $user->email,
-                'initials'     => core_text::strtoupper($initials),
+                // Plain text here and escaped once with s() where it is printed. Passing it
+                // through format_string() as well escaped it twice, so "Smith & Jones"
+                // showed as "Smith &amp; Jones".
+                'fullname'     => fullname($user),
+                // Only where the site shows email addresses to this assessor: the user
+                // identity setting and moodle/site:viewuseridentity, as on core reports.
+                'email'        => $showemail ? $user->email : '',
                 'questionnum'  => 'Q' . $record->slot,
                 'questiontext' => $this->truncate($questiontext),
                 'questionfull' => strip_tags($questiontext),
@@ -1241,9 +1320,6 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
                 'slot'         => $record->slot,
                 'cmid'         => $cm->id,
                 'maxmark'      => $record->maxmark,
-                'isgraded'     => false,
-                'gradelabel'   => '&mdash;',
-                'feedback'     => '',
                 // Marked so the row can say plainly that AI grading is unavailable and the
                 // response must be read and marked by hand.
                 'hasattachments'  => $hasattachments,
@@ -1260,6 +1336,33 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
         usort($rows, function ($a, $b) {
             return strcasecmp($a['fullname'], $b['fullname']);
         });
+
+        // Search across every page, not only the one on screen: name, question and answer.
+        $search = trim(optional_param('search', '', PARAM_TEXT));
+        if ($search !== '') {
+            $needle = core_text::strtolower($search);
+            $rows = array_values(array_filter($rows, function ($r) use ($needle) {
+                return strpos(core_text::strtolower($r['fullname']), $needle) !== false
+                    || strpos(core_text::strtolower($r['questionfull']), $needle) !== false
+                    || strpos(core_text::strtolower($r['full']), $needle) !== false;
+            }));
+        }
+
+        // One page of responses at a time. A large cohort sent every response and question
+        // at once: 1,000 learners made a 16 MB page that took seconds to arrive and to draw.
+        $perpageoptions = [25, 50, 100, 250];
+        $perpage = optional_param('perpage', 50, PARAM_INT);
+        if (!in_array($perpage, $perpageoptions, true)) {
+            $perpage = 50;
+        }
+        $total = count($rows);
+        $page = max(0, optional_param('page', 0, PARAM_INT));
+        if ($page * $perpage >= $total) {
+            $page = 0;
+        }
+        $rows = array_slice($rows, $page * $perpage, $perpage);
+        $pageurl = new moodle_url(qualified_me());
+        $pageurl->remove_params('page');
 
         // Queue layout: a compact table, one row per response, each expanding in place to
         // the full marking card. The previous layout rendered every response as an open
@@ -1297,6 +1400,16 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
         $criteriaprovenance = $this->render_criteria_check($criteriaquestions, $cm, $context);
         $this->render_quiet_state_notices($context);
 
+        $this->render_queue_paging_summary($pageurl, $search, $page, $perpage, $perpageoptions, $total);
+        if ($total === 0) {
+            echo html_writer::div(
+                s(get_string('search_nomatch', 'quiz_aigrader', $search)) . ' '
+                    . html_writer::link(new moodle_url($pageurl, ['search' => '']), get_string('search_clear', 'quiz_aigrader')),
+                'aigrader-search-nomatch alert alert-info mds-alert'
+            );
+            return;
+        }
+
         echo '<div class="aigrader-cards">';
         // A region that scrolls must be reachable from the keyboard and must say what it
         // is, or someone who cannot drag it sideways cannot read the columns at all.
@@ -1307,14 +1420,11 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
         ]);
         echo '<table class="aigrader-queue">';
         echo '<thead><tr>';
-        // Moodle's own accesshide, not Bootstrap's sr-only. Both hide the label today, on
-        // 4.4 through 5.3, but sr-only is a Bootstrap 4 class that Moodle 5.1 moved into a
-        // deprecated compatibility layer: it is marked "Deprecated style in use" to anyone
-        // viewing in theme-designer mode and will be dropped when that layer goes.
-        // accesshide is Moodle's own and is current in every supported version. The
-        // plugin's own stylesheet also defines it, so it holds in a theme that does not.
+        // The plugin's own visually hidden class. Bootstrap's sr-only is deprecated from
+        // Moodle 5.1 and Moodle's accesshide from 6.0 (Behat reports both as deprecated
+        // styles), so neither is used; the plugin's stylesheet defines this one.
         echo '<th scope="col" class="aigrader-q-expand">'
-            . '<span class="accesshide aigrader-sr-only">'
+            . '<span class="aigrader-sr-only">'
             . get_string('expandrow', 'quiz_aigrader') . '</span></th>';
         echo '<th scope="col">' . get_string('student', 'quiz_aigrader') . '</th>';
         echo '<th scope="col">' . get_string('responsepreview', 'quiz_aigrader') . '</th>';
@@ -1360,7 +1470,7 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
                 . '<svg class="aigrader-chevron" width="15" height="15" viewBox="0 0 24 24"'
                 . ' fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"'
                 . ' stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>'
-                . '<span class="accesshide aigrader-sr-only">' . s($r['fullname']) . '</span>'
+                . '<span class="aigrader-sr-only">' . s($r['fullname']) . '</span>'
                 . '</button>';
             echo '</td>';
 
@@ -1508,7 +1618,10 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
             echo '<div class="aigrader-card-section aigrader-answer-section">';
             echo '<div class="aigrader-section-label">'
                 . get_string('learners_response', 'quiz_aigrader') . '</div>';
-            $formattedanswer = $this->format_student_answer($r['rawanswer']);
+            $formattedanswer = $this->format_student_answer(
+                $this->answer_with_file_urls($r['rawanswer'], (int)$r['qubaid'], (int)$r['slot'], $context),
+                $context
+            );
             echo '<div class="aigrader-answer-text" data-raw="' . s($r['rawanswer']) . '">'
                 . $formattedanswer . '</div>';
             echo '</div>';
@@ -1559,16 +1672,102 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
         echo html_writer::end_div();
         // End cards container.
         echo '</div>';
+        echo $OUTPUT->paging_bar($total, $page, $perpage, $pageurl);
+    }
+
+    /**
+     * The line above the queue: how many responses are shown, the page size, and the pages.
+     *
+     * @param moodle_url $pageurl This page's address, without the page number.
+     * @param string $search The active search, '' for none.
+     * @param int $page The page shown, from 0.
+     * @param int $perpage Responses per page.
+     * @param int[] $perpageoptions The page sizes offered.
+     * @param int $total Responses matching the filters.
+     * @return void
+     */
+    private function render_queue_paging_summary(
+        moodle_url $pageurl,
+        string $search,
+        int $page,
+        int $perpage,
+        array $perpageoptions,
+        int $total
+    ) {
+        global $OUTPUT;
+        echo html_writer::start_div('aigrader-queue-summary');
+        if ($total > 0) {
+            echo html_writer::div(get_string('queue_showing', 'quiz_aigrader', (object)[
+                'from' => $page * $perpage + 1,
+                'to' => min($total, ($page + 1) * $perpage),
+                'total' => $total,
+            ]), 'aigrader-queue-count');
+        }
+        if ($search !== '') {
+            echo html_writer::div(
+                s(get_string('search_active', 'quiz_aigrader', $search)) . ' '
+                    . html_writer::link(new moodle_url($pageurl, ['search' => '']), get_string('search_clear', 'quiz_aigrader')),
+                'aigrader-queue-search'
+            );
+        }
+        $options = [];
+        foreach ($perpageoptions as $n) {
+            $options[$n] = $n;
+        }
+        $selecturl = new moodle_url($pageurl);
+        $selecturl->remove_params('perpage');
+        $select = new single_select(
+            $selecturl,
+            'perpage',
+            $options,
+            $perpage,
+            null,
+            'aigrader-perpage'
+        );
+        $select->set_label(get_string('queue_perpage', 'quiz_aigrader'));
+        $select->class = 'aigrader-perpage';
+        echo $OUTPUT->render($select);
+        echo html_writer::end_div();
+        echo $OUTPUT->paging_bar($total, $page, $perpage, $pageurl);
+    }
+
+    /**
+     * Turn the stored @@PLUGINFILE@@ placeholders in a learner's answer into real file URLs.
+     *
+     * An image or file the learner embedded in their essay is stored against the response step,
+     * and the stored text holds only a placeholder. Until 5.2.0 the marking card printed the
+     * placeholder, so the image showed as broken. The question usage is loaded only for an
+     * answer that actually holds one, so the queue stays one query for every other response.
+     *
+     * @param string $rawanswer The answer as stored.
+     * @param int $qubaid The question usage id.
+     * @param int $slot The slot in that usage.
+     * @param context $context The quiz context the files belong to.
+     * @return string The answer with working file URLs.
+     */
+    private function answer_with_file_urls(string $rawanswer, int $qubaid, int $slot, $context): string {
+        if (strpos($rawanswer, '@@PLUGINFILE@@') === false) {
+            return $rawanswer;
+        }
+        try {
+            $qa = question_engine::load_questions_usage_by_activity($qubaid)->get_question_attempt($slot);
+            $step = $qa->get_last_step_with_qt_var('answer');
+            return $qa->rewrite_response_pluginfile_urls($rawanswer, $context->id, 'answer', $step);
+        } catch (\Throwable $e) {
+            debugging('AI Essay Grader: response file URLs not rewritten: ' . $e->getMessage(), DEBUG_DEVELOPER);
+            return $rawanswer;
+        }
     }
 
     /**
      * Format student answer - just use Moodle's format_text, no other processing.
      *
      * @param string $rawanswer The raw answer HTML.
+     * @param context $context The quiz context, so filters run as they do on the review page.
      * @return string The formatted HTML.
      */
-    private function format_student_answer($rawanswer) {
-        return format_text($rawanswer, FORMAT_HTML);
+    private function format_student_answer($rawanswer, $context) {
+        return format_text($rawanswer, FORMAT_HTML, ['context' => $context]);
     }
 
     /**
@@ -1789,7 +1988,7 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
                     $q['maxmark']
                 );
             } catch (\Throwable $e) {
-                debugging('AI Grader: criteria check failed for question ' . $q['questionid'] . ': '
+                debugging('AI Essay Grader: criteria check failed for question ' . $q['questionid'] . ': '
                     . $e->getMessage(), DEBUG_DEVELOPER);
                 continue;
             }
@@ -2177,7 +2376,11 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
      * @return void
      */
     private function render_loading_overlay() {
-        echo html_writer::start_div('aigrader-loading-overlay', ['id' => 'aigrader-loading']);
+        echo html_writer::start_div('aigrader-loading-overlay', [
+            'id' => 'aigrader-loading',
+            'role' => 'status',
+            'aria-live' => 'polite',
+        ]);
         echo html_writer::start_div('aigrader-loading-content');
         echo html_writer::tag('div', '', ['class' => 'aigrader-loading-spinner']);
         echo html_writer::tag(
