@@ -4847,7 +4847,8 @@
    so the label stays hidden in a theme that does not define it. The markup used to rely on
    Bootstrap's .sr-only, which Moodle 5.1 moved into its deprecated Bootstrap 4
    compatibility layer. */
-.aigrader-container .aigrader-sr-only {
+.aigrader-container .aigrader-sr-only,
+.aigrader-report-container .aigrader-sr-only {
     position: absolute;
     width: 1px;
     height: 1px;

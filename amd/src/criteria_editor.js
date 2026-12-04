@@ -139,7 +139,7 @@ define([], function() {
     function mdsField(field, label, extra) {
         const wrap = el('div', 'mds-input' + (extra ? ' ' + extra : ''));
         const labelrow = el('div', 'mds-input-label-row');
-        const lab = el('label', 'mds-input-label accesshide', label);
+        const lab = el('label', 'mds-input-label aigrader-sr-only', label);
         if (field.id) {
             lab.setAttribute('for', field.id);
         }

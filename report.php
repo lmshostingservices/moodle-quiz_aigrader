@@ -1032,7 +1032,7 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
             html_writer::tag(
                 'label',
                 get_string('search_student', 'quiz_aigrader'),
-                ['class' => 'mds-input-label accesshide', 'for' => 'aigrader-search']
+                ['class' => 'mds-input-label aigrader-sr-only', 'for' => 'aigrader-search']
             ),
             'mds-input-label-row'
         );
@@ -1420,14 +1420,11 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
         ]);
         echo '<table class="aigrader-queue">';
         echo '<thead><tr>';
-        // Moodle's own accesshide, not Bootstrap's sr-only. Both hide the label today, on
-        // 4.4 through 5.3, but sr-only is a Bootstrap 4 class that Moodle 5.1 moved into a
-        // deprecated compatibility layer: it is marked "Deprecated style in use" to anyone
-        // viewing in theme-designer mode and will be dropped when that layer goes.
-        // accesshide is Moodle's own and is current in every supported version. The
-        // plugin's own stylesheet also defines it, so it holds in a theme that does not.
+        // The plugin's own visually hidden class. Bootstrap's sr-only is deprecated from
+        // Moodle 5.1 and Moodle's accesshide from 6.0 (Behat reports both as deprecated
+        // styles), so neither is used; the plugin's stylesheet defines this one.
         echo '<th scope="col" class="aigrader-q-expand">'
-            . '<span class="accesshide aigrader-sr-only">'
+            . '<span class="aigrader-sr-only">'
             . get_string('expandrow', 'quiz_aigrader') . '</span></th>';
         echo '<th scope="col">' . get_string('student', 'quiz_aigrader') . '</th>';
         echo '<th scope="col">' . get_string('responsepreview', 'quiz_aigrader') . '</th>';
@@ -1473,7 +1470,7 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
                 . '<svg class="aigrader-chevron" width="15" height="15" viewBox="0 0 24 24"'
                 . ' fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"'
                 . ' stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>'
-                . '<span class="accesshide aigrader-sr-only">' . s($r['fullname']) . '</span>'
+                . '<span class="aigrader-sr-only">' . s($r['fullname']) . '</span>'
                 . '</button>';
             echo '</td>';
 
