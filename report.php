@@ -2376,7 +2376,7 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
      * @return void
      */
     private function render_loading_overlay() {
-        echo html_writer::start_div(\quiz_aigrader\local\design::root_classes('aigrader-loading-overlay'), [
+        echo html_writer::start_div('aigrader-loading-overlay', [
             'id' => 'aigrader-loading',
             'role' => 'status',
             'aria-live' => 'polite',

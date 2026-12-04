@@ -6008,3 +6008,42 @@
     border-color: #2d74b5;
     color: #fff;
 }
+
+/* The loading overlay sits outside .aigrader-container, so it is styled on its own: hidden until
+   the grader module marks it visible, then a fixed layer over the page. */
+.aigrader-loading-overlay {
+    display: none;
+}
+
+.aigrader-loading-overlay.is-visible {
+    position: fixed;
+    inset: 0;
+    z-index: 1050;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: rgba(255, 255, 255, 0.7);
+}
+
+[data-bs-theme="dark"] .aigrader-loading-overlay.is-visible {
+    background-color: rgba(0, 0, 0, 0.55);
+}
+
+.aigrader-loading-overlay .aigrader-loading-content {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    padding: 16px 20px;
+    background-color: var(--bs-body-bg, #fff);
+    border-radius: 8px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
+}
+
+.aigrader-loading-overlay .aigrader-loading-spinner {
+    width: 20px;
+    height: 20px;
+    border: 2px solid #d0d5dd;
+    border-top-color: #0f6cbf;
+    border-radius: 50%;
+    animation: aigrader-spin 0.7s linear infinite;
+}
