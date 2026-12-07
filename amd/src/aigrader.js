@@ -1953,6 +1953,18 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification', 'core/log'],
             .replace('{$a->total}', $cards.length));
         const graded = $card.find('.aigrader-status-graded').length > 0;
         const approved = $card.hasClass('aigrader-row-approved');
+        // While the answer's own next step (AI grade, or Approve once graded) is on screen, the bar
+        // steps aside: it would only repeat that button, and must never sit on top of it.
+        const own = $card.find(graded ? '.aigrader-approve-btn' : '.aigrader-grade-btn').filter(':visible').get(0);
+        if (own && !approved) {
+            const r = own.getBoundingClientRect();
+            if (r.bottom > 0 && r.top < window.innerHeight) {
+                $bar.prop('hidden', true);
+                $('body').removeClass('aigrader-has-stickybar');
+                document.documentElement.style.scrollPaddingBottom = '';
+                return;
+            }
+        }
         const $pill = $bar.find('.aigrader-stickybar-suggested');
         if (graded || approved) {
             $pill.prop('hidden', false).text(approved ? strings.status_approved
@@ -2803,6 +2815,16 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification', 'core/log'],
 
         // The bar at the foot of the screen.
         $(document).on('click', '.aigrader-stickybar-skip', goToNextAnswer);
+        // The bar follows the scroll: it shows once the open answer's own buttons are off screen.
+        let barFrame = null;
+        window.addEventListener('scroll', () => {
+            if (currentId && barFrame === null) {
+                barFrame = window.requestAnimationFrame(() => {
+                    barFrame = null;
+                    updateStickyBar();
+                });
+            }
+        }, {passive: true, capture: true});
         $(document).on('click', '.aigrader-stickybar-edit', function() {
             if (!currentId) {
                 return;
