@@ -111,8 +111,7 @@ class behat_quiz_aigrader extends behat_base {
      */
     protected function row_xpath(string $fullname): string {
         $literal = behat_context_helper::escape($fullname);
-        return "//tbody[contains(concat(' ', normalize-space(@class), ' '), ' aigrader-card ')]"
-            . "[.//td[contains(@class, 'aigrader-q-student')][normalize-space(.) = $literal]]";
+        return "//tbody[contains(concat(' ', normalize-space(@class), ' '), ' aigrader-card ')][@data-name = $literal]";
     }
 
     /**

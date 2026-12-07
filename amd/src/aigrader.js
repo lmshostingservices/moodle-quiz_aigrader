@@ -3020,6 +3020,12 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification', 'core/log'],
                 }
             });
 
+            // A group heading goes when the search leaves none of its answers.
+            $('.aigrader-group').each(function() {
+                const $shown = $(this).nextUntil('.aigrader-group', '.aigrader-card').not('.aigrader-search-hidden');
+                $(this).toggleClass('aigrader-search-hidden', $shown.length === 0);
+            });
+
             // Update the count after search filter is applied
             updateEssayCount();
         });

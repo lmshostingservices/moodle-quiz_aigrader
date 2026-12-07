@@ -1193,6 +1193,7 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
                     qza.uniqueid AS qubaid,
                     qat.slot,
                     qza.userid,
+                    qza.attempt AS attemptno,
                     qat.id as questionattemptid,
                     q.id AS questionid,
                     q.questiontext,
@@ -1374,6 +1375,7 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
                 'full'         => $cleananswer,
                 'rawanswer'    => $rawanswer,
                 'qubaid'       => $record->qubaid,
+                'attemptno'    => (int)$record->attemptno,
                 'slot'         => $record->slot,
                 'cmid'         => $cm->id,
                 'maxmark'      => $record->maxmark,
@@ -1519,7 +1521,10 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
         echo '<th scope="col" class="aigrader-q-expand">'
             . '<span class="aigrader-sr-only">'
             . get_string('expandrow', 'quiz_aigrader') . '</span></th>';
-        echo '<th scope="col">' . get_string('student', 'quiz_aigrader') . '</th>';
+        // Grouped by learner, each learner's name heads their answers, so the row names the
+        // question; grouped by question, the question heads the group, so the row names the learner.
+        $bystudent = $groupby !== \quiz_aigrader\local\queue::BY_QUESTION;
+        echo '<th scope="col">' . get_string($bystudent ? 'queue_col_question' : 'student', 'quiz_aigrader') . '</th>';
         echo '<th scope="col">' . get_string('responsepreview', 'quiz_aigrader') . '</th>';
         echo '<th scope="col">' . get_string('grade', 'quiz_aigrader') . '</th>';
         echo '<th scope="col">' . get_string('status', 'quiz_aigrader') . '</th>';
@@ -1530,7 +1535,41 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
         echo '</tr></thead>';
         // No outer tbody: each response opens its own below, so one here would nest.
 
+        // How many answers each group has on this page, for its heading.
+        $groupkey = function (array $r) use ($bystudent): int {
+            return $bystudent ? (int)$r['userid'] : (int)$r['slot'];
+        };
+        $groupsizes = [];
         foreach ($rows as $r) {
+            $k = $groupkey($r);
+            $groupsizes[$k] = ($groupsizes[$k] ?? 0) + 1;
+        }
+        $previousgroup = null;
+        // Learners with more than one attempt in the queue: their rows say which attempt.
+        $attemptsbyuser = [];
+        foreach ($rows as $r) {
+            $attemptsbyuser[(int)$r['userid']][(int)$r['qubaid']] = true;
+        }
+
+        foreach ($rows as $r) {
+            // A heading row each time the learner (or the question) changes.
+            $thisgroup = $groupkey($r);
+            if ($thisgroup !== $previousgroup) {
+                $previousgroup = $thisgroup;
+                $qnumber = (int)($questionnumbers[(int)$r['slot']] ?? $r['slot']);
+                $heading = $bystudent
+                    ? html_writer::span(s($r['fullname']), 'aigrader-group-title', ['title' => $r['email']])
+                    : html_writer::span(get_string('question_n', 'quiz_aigrader', $qnumber), 'aigrader-group-title')
+                        . ' ' . html_writer::span(s(core_text::substr(trim($r['questionfull']), 0, 90)), 'aigrader-group-sub');
+                $n = $groupsizes[$thisgroup];
+                $heading .= ' ' . html_writer::span(
+                    $n === 1 ? get_string('queue_group_one', 'quiz_aigrader') : get_string('queue_group_many', 'quiz_aigrader', $n),
+                    'aigrader-group-count'
+                );
+                echo '<tbody class="aigrader-group"><tr><th scope="rowgroup" colspan="' . $colcount . '">'
+                    . $heading . '</th></tr></tbody>';
+            }
+
             // Look up the Essay Guard score for this student (null if not installed or no data).
             $eg = $essayguardscores[$r['userid']] ?? null;
             // FIX-EG-LEVEL-COMPUTE (v1.2.103): derive the level from the stored score, not the
@@ -1573,8 +1612,27 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
                 . '</button>';
             echo '</td>';
 
-            echo '<td class="aigrader-q-student" title="' . s($r['email']) . '">'
-                . s($r['fullname']) . '</td>';
+            if ($bystudent) {
+                // The learner is in the heading above; the row says which question this is.
+                echo '<td class="aigrader-q-student aigrader-q-question" title="' . s($r['questionfull']) . '">'
+                    . html_writer::span(get_string('question_n', 'quiz_aigrader',
+                        (int)($questionnumbers[(int)$r['slot']] ?? $r['slot'])), 'aigrader-q-qnum')
+                    . (count($attemptsbyuser[(int)$r['userid']] ?? []) > 1
+                        ? ' ' . html_writer::span(get_string('attemptnumber', 'quiz_aigrader', $r['attemptno']),
+                            'aigrader-q-attempt mds-badge mds-badge--pill mds-badge--secondary')
+                        : '')
+                    . html_writer::span(s(core_text::substr(trim($r['questionfull']), 0, 60)), 'aigrader-q-qtitle')
+                    . '</td>';
+            } else if (count($attemptsbyuser[(int)$r['userid']] ?? []) > 1) {
+                echo '<td class="aigrader-q-student" title="' . s($r['email']) . '">'
+                    . s($r['fullname']) . ' '
+                    . html_writer::span(get_string('attemptnumber', 'quiz_aigrader', $r['attemptno']),
+                        'aigrader-q-attempt mds-badge mds-badge--pill mds-badge--secondary')
+                    . '</td>';
+            } else {
+                echo '<td class="aigrader-q-student" title="' . s($r['email']) . '">'
+                    . s($r['fullname']) . '</td>';
+            }
 
             echo '<td class="aigrader-q-preview">' . s($r['truncated']) . '</td>';
 

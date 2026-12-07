@@ -20,6 +20,10 @@
   answer you are reading.
 
 ### Changed
+- **Each learner's name once:** grouped by student, the learner's name is now a heading with their answers
+  beneath it, and each row says which question it is ("Question 2" and the start of the question). Grouped
+  by question, the question is the heading and each row names the learner. A learner with more than one
+  attempt in the queue has the attempt shown on the row.
 - **Bigger open/close arrow** on each row of the queue: easier to see and to click. (Clicking anywhere on
   the row still opens it too.)
 
