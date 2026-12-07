@@ -1615,19 +1615,26 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
             if ($bystudent) {
                 // The learner is in the heading above; the row says which question this is.
                 echo '<td class="aigrader-q-student aigrader-q-question" title="' . s($r['questionfull']) . '">'
-                    . html_writer::span(get_string('question_n', 'quiz_aigrader',
-                        (int)($questionnumbers[(int)$r['slot']] ?? $r['slot'])), 'aigrader-q-qnum')
+                    . html_writer::span(get_string(
+                        'question_n',
+                        'quiz_aigrader',
+                        (int)($questionnumbers[(int)$r['slot']] ?? $r['slot'])
+                    ), 'aigrader-q-qnum')
                     . (count($attemptsbyuser[(int)$r['userid']] ?? []) > 1
-                        ? ' ' . html_writer::span(get_string('attemptnumber', 'quiz_aigrader', $r['attemptno']),
-                            'aigrader-q-attempt mds-badge mds-badge--pill mds-badge--secondary')
+                        ? ' ' . html_writer::span(
+                            get_string('attemptnumber', 'quiz_aigrader', $r['attemptno']),
+                            'aigrader-q-attempt mds-badge mds-badge--pill mds-badge--secondary'
+                        )
                         : '')
                     . html_writer::span(s(core_text::substr(trim($r['questionfull']), 0, 60)), 'aigrader-q-qtitle')
                     . '</td>';
             } else if (count($attemptsbyuser[(int)$r['userid']] ?? []) > 1) {
                 echo '<td class="aigrader-q-student" title="' . s($r['email']) . '">'
                     . s($r['fullname']) . ' '
-                    . html_writer::span(get_string('attemptnumber', 'quiz_aigrader', $r['attemptno']),
-                        'aigrader-q-attempt mds-badge mds-badge--pill mds-badge--secondary')
+                    . html_writer::span(
+                        get_string('attemptnumber', 'quiz_aigrader', $r['attemptno']),
+                        'aigrader-q-attempt mds-badge mds-badge--pill mds-badge--secondary'
+                    )
                     . '</td>';
             } else {
                 echo '<td class="aigrader-q-student" title="' . s($r['email']) . '">'
