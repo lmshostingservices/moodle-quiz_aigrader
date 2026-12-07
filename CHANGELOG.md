@@ -31,6 +31,12 @@ gradebook and every setting behave exactly as in 5.3.1.
   grader keeps their place. It used to fade out of the list.
 - The toolbar has room between it and the date filter below it.
 
+### Fixed
+
+- **Share in the same proportions did nothing.** In the criteria editor, the button worked out the
+  new marks and never put them in the boxes, so the total stayed wrong and Confirm criteria stayed
+  unavailable. The shares are now written into each criterion's marks.
+
 ## 5.3.1 - 2026-12-07
 
 Version: `2026120700`. One selector. No database changes, no behaviour changes.

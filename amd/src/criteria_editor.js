@@ -511,6 +511,11 @@ define([], function() {
                 }
                 shares[target] = Math.round((shares[target] + left) * 100) / 100;
             }
+            // Until 5.4.0 the shares were worked out and never written back, so the button
+            // appeared to do nothing and the total stayed wrong.
+            inputs.forEach((input, i) => {
+                input.value = fmt(shares[i]);
+            });
             refresh();
             save.focus();
         });
