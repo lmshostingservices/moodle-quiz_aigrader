@@ -113,4 +113,18 @@ final class queue_test extends \advanced_testcase {
         $this->assertSame(queue::BY_STUDENT, queue::grouping('student'));
         $this->assertSame(queue::BY_STUDENT, queue::grouping(''));
     }
+
+    public function test_open_all_is_remembered(): void {
+        $this->resetAfterTest();
+        $this->setUser($this->getDataGenerator()->create_user());
+        // Closed until the grader asks.
+        $this->assertFalse(queue::open_all(''));
+        $this->assertTrue(queue::open_all('1'));
+        // Next visit, nothing asked for: still open.
+        $this->assertTrue(queue::open_all(''));
+        // Anything else is ignored rather than trusted.
+        $this->assertTrue(queue::open_all('yes'));
+        $this->assertFalse(queue::open_all('0'));
+        $this->assertFalse(queue::open_all(''));
+    }
 }

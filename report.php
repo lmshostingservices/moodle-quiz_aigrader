@@ -1424,8 +1424,10 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
 
         $pageurl = new moodle_url(qualified_me());
         $pageurl->remove_params('page');
+        $openall = \quiz_aigrader\local\queue::open_all(optional_param('openall', '', PARAM_ALPHANUM));
         $this->queuemeta = [
             'groupby' => $groupby,
+            'openall' => $openall,
             'counts' => $questioncounts,
             'qslot' => $qslot,
             'total' => $queuetotal,
@@ -1434,6 +1436,7 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
             'learner' => $search !== '' ? \quiz_aigrader\local\queue::one_learner($rows) : null,
             'url' => $pageurl,
         ];
+        $pageurl->remove_params('openall');
 
         // One page of responses at a time. A large cohort sent every response and question
         // at once: 1,000 learners made a 16 MB page that took seconds to arrive and to draw.
@@ -1441,6 +1444,11 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
         $perpage = optional_param('perpage', 50, PARAM_INT);
         if (!in_array($perpage, $perpageoptions, true)) {
             $perpage = 50;
+        }
+        // Carry the page size on every link the queue makes (paging, open all), or the
+        // next page quietly went back to 50 a page.
+        if ($perpage !== 50) {
+            $pageurl->param('perpage', $perpage);
         }
         $total = count($rows);
         $page = max(0, optional_param('page', 0, PARAM_INT));
@@ -1553,12 +1561,13 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
             // The summary row: one line per response, always visible.
             echo '<tr class="aigrader-qrow">';
             echo '<td class="aigrader-q-expand">';
-            echo '<button type="button" class="mds-btn btn btn-ghost mds-btn--size-sm'
-                . ' aigrader-expand-btn" aria-expanded="false"'
+            echo '<button type="button" class="mds-btn btn btn-ghost'
+                . ' aigrader-expand-btn' . ($openall ? ' is-open' : '') . '"'
+                . ' aria-expanded="' . ($openall ? 'true' : 'false') . '"'
                 . ' aria-controls="detail-' . s($r['rowid']) . '"'
                 . ' data-rowid="' . s($r['rowid']) . '">'
-                . '<svg class="aigrader-chevron" width="15" height="15" viewBox="0 0 24 24"'
-                . ' fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"'
+                . '<svg class="aigrader-chevron" width="22" height="22" viewBox="0 0 24 24"'
+                . ' fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"'
                 . ' stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>'
                 . '<span class="aigrader-sr-only">' . s($r['fullname']) . '</span>'
                 . '</button>';
@@ -1616,7 +1625,7 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
             echo '</tr>';
 
             // The detail row: the marking card, revealed when the assessor expands.
-            echo '<tr class="aigrader-qdetail" id="detail-' . s($r['rowid']) . '" hidden>';
+            echo '<tr class="aigrader-qdetail" id="detail-' . s($r['rowid']) . '"' . ($openall ? '' : ' hidden') . '>';
             echo '<td colspan="' . $colcount . '">';
 
             // Student header.
@@ -1929,6 +1938,20 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
                 s(get_string('search_active', 'quiz_aigrader', $search)) . ' '
                     . html_writer::link(new moodle_url($pageurl, ['search' => '']), get_string('search_clear', 'quiz_aigrader')),
                 'aigrader-queue-search'
+            );
+        }
+        // Open every answer on the page at once, or close them all. Remembered per grader.
+        $openall = !empty($this->queuemeta['openall']);
+        if ($total > 0) {
+            echo html_writer::link(
+                new moodle_url($pageurl, ['openall' => $openall ? '0' : '1', 'page' => $page]),
+                '<i class="fa-solid ' . ($openall ? 'fa-angles-up' : 'fa-angles-down') . ' ag-icon-sm" aria-hidden="true"></i> '
+                    . get_string($openall ? 'queue_closeall' : 'queue_openall', 'quiz_aigrader'),
+                [
+                    'class' => 'mds-btn btn btn-secondary mds-btn--size-sm aigrader-openall',
+                    'id' => 'aigrader-openall',
+                    'title' => get_string('queue_openall_hint', 'quiz_aigrader'),
+                ]
             );
         }
         $options = [];

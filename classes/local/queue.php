@@ -38,6 +38,27 @@ class queue {
     /** The user preference that remembers the grader's choice. */
     public const PREF = 'quiz_aigrader_groupby';
 
+    /** The user preference that remembers whether every answer opens at once. */
+    public const PREF_OPENALL = 'quiz_aigrader_openall';
+
+    /**
+     * Whether every answer on the page opens at once, remembered per grader.
+     *
+     * A choice made on the page is saved, so the queue opens the way the grader left it.
+     *
+     * @param string $requested The openall parameter on this request: '1', '0', or '' when absent.
+     * @return bool True when every answer should start open.
+     */
+    public static function open_all(string $requested): bool {
+        if ($requested === '1' || $requested === '0') {
+            if ((string)get_user_preferences(self::PREF_OPENALL, '0') !== $requested) {
+                set_user_preference(self::PREF_OPENALL, $requested);
+            }
+            return $requested === '1';
+        }
+        return (string)get_user_preferences(self::PREF_OPENALL, '0') === '1';
+    }
+
     /**
      * The grouping to use: the one asked for on this request, else the grader's last choice.
      *

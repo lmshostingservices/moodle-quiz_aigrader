@@ -2031,6 +2031,36 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification', 'core/log'],
     }
 
     /**
+     * When more than one answer is open, make the one being read the bar's answer.
+     *
+     * The one being read is the last open answer whose top has passed 40% of the way down
+     * the window. With a single answer open, the answer the grader opened stays the one.
+     *
+     * @return {void}
+     */
+    function followOpenAnswer() {
+        const $open = $('.aigrader-qdetail:not([hidden])');
+        if ($open.length < 2) {
+            return;
+        }
+        const line = window.innerHeight * 0.4;
+        let pick = null;
+        $open.each(function() {
+            const $card = $(this).closest('.aigrader-card');
+            if ($card.hasClass('aigrader-search-hidden')) {
+                return;
+            }
+            if (this.closest('.aigrader-card').getBoundingClientRect().top <= line || pick === null) {
+                pick = String($card.data('rowid'));
+            }
+        });
+        if (pick !== null && pick !== currentId) {
+            currentId = pick;
+            updateStickyBar();
+        }
+    }
+
+    /**
      * Close the open answer and open the next one that is not yet approved.
      *
      * @return {void}
@@ -2872,11 +2902,16 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification', 'core/log'],
         $(document).on('click', '.aigrader-stickybar-skip', goToNextAnswer);
         // The bar follows the scroll: it shows once the open answer's own buttons are off screen.
         let barFrame = null;
+        // With every answer open, the bar follows the answer being read.
+        followOpenAnswer();
         window.addEventListener('scroll', () => {
-            if (currentId && barFrame === null) {
+            if (barFrame === null) {
                 barFrame = window.requestAnimationFrame(() => {
                     barFrame = null;
-                    updateStickyBar();
+                    followOpenAnswer();
+                    if (currentId) {
+                        updateStickyBar();
+                    }
                 });
             }
         }, {passive: true, capture: true});

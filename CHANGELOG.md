@@ -10,6 +10,18 @@
 - **Grade all essays count:** the count on the button only ever covered the page on screen (50 by default),
   while the question chips count every page, so the two never added up. The button now says "50 of 100"
   when the view runs to more than one page, and its tooltip says how to grade the rest.
+- **Next page kept the page size:** choosing 25 (or 100, 250) responses per page and then moving to the next
+  page went back to 50 per page.
+
+### Added
+- **Open all answers:** one button above the queue opens every answer on the page at once, so you can read
+  and mark straight down the page without opening each learner's answer. It is remembered for next time;
+  Close all answers puts it back. With everything open, the bar at the foot of the screen follows the
+  answer you are reading.
+
+### Changed
+- **Bigger open/close arrow** on each row of the queue: easier to see and to click. (Clicking anywhere on
+  the row still opens it too.)
 
 Nothing to do after upgrading. No database changes.
 

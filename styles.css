@@ -3948,8 +3948,24 @@
 }
 
 .aigrader-container .aigrader-q-expand {
-    width: 38px;
+    width: 52px;
     padding-right: 0;
+}
+
+/* A bigger target than the 15px arrow it replaced: easy to see, easy to hit. */
+.aigrader-container .aigrader-expand-btn {
+    min-width: 36px;
+    min-height: 36px;
+    padding: 4px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--mds-text-default, #1d2125);
+}
+
+.aigrader-container .aigrader-openall {
+    margin-left: auto;
+    margin-right: 12px;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -5653,11 +5669,18 @@
     flex: none;
 }
 
-.aigrader-container .aigrader-expand-btn .aigrader-chevron {
+/* Its own size: the small-button icon size drew it at 8px, so this button is not size-sm. */
+.aigrader-container .mds-btn.btn.aigrader-expand-btn .aigrader-chevron {
+    inline-size: 22px;
+    block-size: 22px;
+    width: 22px;
+    height: 22px;
+    font-size: 22px;
+    color: var(--ag-ink);
     transition: transform 0.15s ease;
 }
 
-.aigrader-container .aigrader-expand-btn.is-open .aigrader-chevron {
+.aigrader-container .mds-btn.btn.aigrader-expand-btn.is-open .aigrader-chevron {
     transform: rotate(90deg);
 }
 
