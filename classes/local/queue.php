@@ -38,6 +38,15 @@ class queue {
     /** The user preference that remembers the grader's choice. */
     public const PREF = 'quiz_aigrader_groupby';
 
+    /** Answers in each group in name (or question) order. */
+    public const ORDER_NAME = 'name';
+
+    /** Answers in each group from the highest suggested mark down, unsuggested last. */
+    public const ORDER_MARK = 'mark';
+
+    /** The user preference that remembers the order chosen. */
+    public const PREF_ORDER = 'quiz_aigrader_order';
+
     /** The user preference that remembers whether every answer opens at once. */
     public const PREF_OPENALL = 'quiz_aigrader_openall';
 
@@ -79,20 +88,50 @@ class queue {
     }
 
     /**
+     * The order of answers within each group, remembered per grader.
+     *
+     * @param string $requested The order parameter on this request, '' when absent.
+     * @return string ORDER_NAME or ORDER_MARK.
+     */
+    public static function order(string $requested): string {
+        if (in_array($requested, [self::ORDER_NAME, self::ORDER_MARK], true)) {
+            if (get_user_preferences(self::PREF_ORDER, self::ORDER_NAME) !== $requested) {
+                set_user_preference(self::PREF_ORDER, $requested);
+            }
+            return $requested;
+        }
+        return get_user_preferences(self::PREF_ORDER, self::ORDER_NAME) === self::ORDER_MARK
+            ? self::ORDER_MARK : self::ORDER_NAME;
+    }
+
+    /**
      * Order the rows for the chosen grouping.
      *
      * By learner: name, then question. By question: question, then name. Rows that tie keep the
      * order of their attempt, so a resubmission sits after the first attempt.
      *
+     * By suggested mark (ORDER_MARK), the answers inside each group run from the highest
+     * suggested mark down, so like answers sit together for moderation; answers without a
+     * suggestion yet come last.
+     *
      * @param array $rows Rows with fullname, slot and qubaid.
      * @param string $groupby BY_STUDENT or BY_QUESTION.
+     * @param string $order ORDER_NAME or ORDER_MARK.
+     * @param array $marks Suggested percentages keyed "qubaid-slot", for ORDER_MARK.
      * @return array The rows in order.
      */
-    public static function sort(array $rows, string $groupby): array {
-        usort($rows, function ($a, $b) use ($groupby) {
+    public static function sort(array $rows, string $groupby, string $order = self::ORDER_NAME, array $marks = []): array {
+        usort($rows, function ($a, $b) use ($groupby, $order, $marks) {
             $byname = strcasecmp((string)$a['fullname'], (string)$b['fullname']);
             $byslot = (int)$a['slot'] <=> (int)$b['slot'];
-            $primary = $groupby === self::BY_QUESTION ? [$byslot, $byname] : [$byname, $byslot];
+            if ($order === self::ORDER_MARK) {
+                $ma = $marks[(int)$a['qubaid'] . '-' . (int)$a['slot']] ?? -1;
+                $mb = $marks[(int)$b['qubaid'] . '-' . (int)$b['slot']] ?? -1;
+                $bymark = $mb <=> $ma;
+                $primary = $groupby === self::BY_QUESTION ? [$byslot, $bymark, $byname] : [$byname, $bymark, $byslot];
+            } else {
+                $primary = $groupby === self::BY_QUESTION ? [$byslot, $byname] : [$byname, $byslot];
+            }
             foreach ($primary as $c) {
                 if ($c !== 0) {
                     return $c;

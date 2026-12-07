@@ -129,6 +129,10 @@ class approve_mark extends external_api {
             $params['policymode'],
             $params['criteria']
         );
+        // Decided: the waiting suggestion is no longer needed.
+        if (!empty($result['ok'])) {
+            \quiz_aigrader\local\pending::clear((int)$params['qubaid'], (int)$params['slot']);
+        }
         // Only the described keys go back; nulls are left out so optional fields stay optional.
         return array_filter(array_intersect_key($result, self::execute_returns()->keys), function ($v) {
             return $v !== null;

@@ -127,4 +127,27 @@ final class queue_test extends \advanced_testcase {
         $this->assertFalse(queue::open_all('0'));
         $this->assertFalse(queue::open_all(''));
     }
+
+    public function test_order_by_suggested_mark_puts_the_highest_first_within_each_question(): void {
+        $rows = [
+            ['userid' => 1, 'fullname' => 'Aisha', 'slot' => 1, 'qubaid' => 10],
+            ['userid' => 2, 'fullname' => 'Ben', 'slot' => 1, 'qubaid' => 20],
+            ['userid' => 3, 'fullname' => 'Cara', 'slot' => 1, 'qubaid' => 30],
+            ['userid' => 1, 'fullname' => 'Aisha', 'slot' => 2, 'qubaid' => 10],
+        ];
+        $marks = ['10-1' => 40.0, '20-1' => 90.0];
+        $sorted = queue::sort($rows, queue::BY_QUESTION, queue::ORDER_MARK, $marks);
+        // Ben 90, Aisha 40, Cara not suggested yet; then question 2.
+        $this->assertSame(['Ben', 'Aisha', 'Cara', 'Aisha'], array_column($sorted, 'fullname'));
+        $this->assertSame([1, 1, 1, 2], array_column($sorted, 'slot'));
+    }
+
+    public function test_order_is_remembered(): void {
+        $this->resetAfterTest();
+        $this->setUser($this->getDataGenerator()->create_user());
+        $this->assertSame(queue::ORDER_NAME, queue::order(''));
+        $this->assertSame(queue::ORDER_MARK, queue::order('mark'));
+        $this->assertSame(queue::ORDER_MARK, queue::order(''));
+        $this->assertSame(queue::ORDER_MARK, queue::order('nonsense'));
+    }
 }

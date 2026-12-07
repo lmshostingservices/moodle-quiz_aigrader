@@ -31,7 +31,7 @@ namespace quiz_aigrader\local;
 class cleanup {
     /** @var string[] Tables keyed by quiz. */
     const QUIZ_TABLES = ['quiz_aigrader_attempt_ctx', 'quiz_aigrader_decisions', 'quiz_aigrader_grading_logs',
-        'quiz_aigrader_criteria'];
+        'quiz_aigrader_criteria', 'quiz_aigrader_pending'];
 
     /**
      * A quiz was deleted: remove everything recorded for it.
@@ -60,6 +60,7 @@ class cleanup {
         }
         $DB->delete_records('quiz_aigrader_decisions', ['qubaid' => $attempt->uniqueid]);
         $DB->delete_records('quiz_aigrader_grading_logs', ['qubaid' => $attempt->uniqueid]);
+        $DB->delete_records('quiz_aigrader_pending', ['qubaid' => $attempt->uniqueid]);
         $DB->delete_records('quiz_aigrader_attempt_ctx', [
             'quizid' => $attempt->quiz,
             'userid' => $attempt->userid,
@@ -105,6 +106,9 @@ class cleanup {
         $DB->delete_records('quiz_aigrader_decisions', ['userid' => $userid]);
         $DB->delete_records('quiz_aigrader_grading_logs', ['graderid' => $userid]);
         $DB->delete_records('quiz_aigrader_schedules', ['userid' => $userid]);
+        $DB->delete_records('quiz_aigrader_pending', ['userid' => $userid]);
+        $DB->delete_records('quiz_aigrader_pending', ['graderid' => $userid]);
+        $DB->delete_records('quiz_aigrader_comments', ['userid' => $userid]);
         $DB->set_field('quiz_aigrader_decisions', 'acknowledgement', null, ['graderid' => $userid]);
         $DB->set_field('quiz_aigrader_decisions', 'graderid', 0, ['graderid' => $userid]);
         $DB->set_field('quiz_aigrader_criteria', 'confirmedby', 0, ['confirmedby' => $userid]);
@@ -121,7 +125,7 @@ class cleanup {
         foreach (self::QUIZ_TABLES as $table) {
             $removed += self::delete_where($table, "quizid NOT IN (SELECT id FROM {quiz})");
         }
-        foreach (['quiz_aigrader_decisions', 'quiz_aigrader_grading_logs'] as $table) {
+        foreach (['quiz_aigrader_decisions', 'quiz_aigrader_grading_logs', 'quiz_aigrader_pending'] as $table) {
             $removed += self::delete_where($table, "qubaid NOT IN (SELECT id FROM {question_usages})");
         }
         $removed += self::delete_where(
@@ -134,6 +138,8 @@ class cleanup {
             'quiz_aigrader_decisions' => 'userid',
             'quiz_aigrader_schedules' => 'userid',
             'quiz_aigrader_grading_logs' => 'graderid',
+            'quiz_aigrader_pending' => 'userid',
+            'quiz_aigrader_comments' => 'userid',
         ];
         foreach ($byuser as $table => $field) {
             $removed += self::delete_where($table, "$field NOT IN (SELECT id FROM {user} WHERE deleted = 0)");

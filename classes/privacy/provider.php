@@ -137,6 +137,28 @@ class provider implements
         );
 
         $collection->add_database_table(
+            'quiz_aigrader_pending',
+            [
+                'userid' => 'privacy:metadata:quiz_aigrader_pending:userid',
+                'graderid' => 'privacy:metadata:quiz_aigrader_pending:graderid',
+                'suggestedmark' => 'privacy:metadata:quiz_aigrader_pending:suggestedmark',
+                'response' => 'privacy:metadata:quiz_aigrader_pending:response',
+                'timecreated' => 'privacy:metadata:quiz_aigrader_pending:timecreated',
+            ],
+            'privacy:metadata:quiz_aigrader_pending'
+        );
+
+        $collection->add_database_table(
+            'quiz_aigrader_comments',
+            [
+                'userid' => 'privacy:metadata:quiz_aigrader_comments:userid',
+                'comment' => 'privacy:metadata:quiz_aigrader_comments:comment',
+                'timecreated' => 'privacy:metadata:quiz_aigrader_comments:timecreated',
+            ],
+            'privacy:metadata:quiz_aigrader_comments'
+        );
+
+        $collection->add_database_table(
             'quiz_aigrader_schedules',
             [
                 'userid' => 'privacy:metadata:quiz_aigrader_schedules:userid',
@@ -171,6 +193,22 @@ class provider implements
         $collection->add_user_preference(
             'quiz_aigrader_report_graderid',
             'privacy:metadata:preference:reportgraderid'
+        );
+        $collection->add_user_preference(
+            'quiz_aigrader_groupby',
+            'privacy:metadata:preference:groupby'
+        );
+        $collection->add_user_preference(
+            'quiz_aigrader_openall',
+            'privacy:metadata:preference:openall'
+        );
+        $collection->add_user_preference(
+            'quiz_aigrader_order',
+            'privacy:metadata:preference:order'
+        );
+        $collection->add_user_preference(
+            'quiz_aigrader_critcheck_folded',
+            'privacy:metadata:preference:critcheckfolded'
         );
 
         // Everything sent to the grading service is declared, not only the question and the
@@ -272,7 +310,21 @@ class provider implements
             'confirmedby' => $userid,
         ]);
 
-        if (self::has_schedules($userid)) {
+        $sql = "SELECT ctx.id
+                  FROM {quiz_aigrader_pending} p
+                  JOIN {quiz} q ON q.id = p.quizid
+                  JOIN {course_modules} cm ON cm.instance = q.id
+                  JOIN {modules} m ON m.id = cm.module AND m.name = :modname
+                  JOIN {context} ctx ON ctx.instanceid = cm.id AND ctx.contextlevel = :contextlevel
+                 WHERE p.userid = :learnerid OR p.graderid = :assessorid";
+        $contextlist->add_from_sql($sql, [
+            'modname' => 'quiz',
+            'contextlevel' => CONTEXT_MODULE,
+            'learnerid' => $userid,
+            'assessorid' => $userid,
+        ]);
+
+        if (self::has_schedules($userid) || self::has_comments($userid)) {
             $contextlist->add_system_context();
         }
 
@@ -330,8 +382,20 @@ class provider implements
                       JOIN {modules} m ON m.id = cm.module AND m.name = :modname
                      WHERE cm.id = :cmid AND cr.confirmedby > 0";
             $userlist->add_from_sql('confirmedby', $sql, $params);
+
+            foreach (['userid', 'graderid'] as $field) {
+                $sql = "SELECT p.$field
+                          FROM {quiz_aigrader_pending} p
+                          JOIN {quiz} q ON q.id = p.quizid
+                          JOIN {course_modules} cm ON cm.instance = q.id
+                          JOIN {modules} m ON m.id = cm.module AND m.name = :modname
+                         WHERE cm.id = :cmid";
+                $userlist->add_from_sql($field, $sql, $params);
+            }
         } else if ($context instanceof context_system) {
             $sql = "SELECT s.userid FROM {quiz_aigrader_schedules} s";
+            $userlist->add_from_sql('userid', $sql, []);
+            $sql = "SELECT c.userid FROM {quiz_aigrader_comments} c";
             $userlist->add_from_sql('userid', $sql, []);
         }
     }
@@ -445,6 +509,29 @@ class provider implements
                     );
                 }
 
+                $pending = $DB->get_records_select(
+                    'quiz_aigrader_pending',
+                    'quizid = :quizid AND (userid = :learnerid OR graderid = :assessorid)',
+                    ['quizid' => $cm->instance, 'learnerid' => $userid, 'assessorid' => $userid]
+                );
+                if ($pending) {
+                    $data = [];
+                    foreach ($pending as $p) {
+                        $data[] = (object) [
+                            'slot' => $p->slot,
+                            'aslearner' => transform::yesno((int)$p->userid === (int)$userid),
+                            'asassessor' => transform::yesno((int)$p->graderid === (int)$userid),
+                            'suggestedmark' => $p->suggestedmark,
+                            'suggestion' => $p->response,
+                            'timecreated' => transform::datetime($p->timecreated),
+                        ];
+                    }
+                    writer::with_context($context)->export_data(
+                        [get_string('privacy:path:pending', 'quiz_aigrader')],
+                        (object) ['pending' => $data]
+                    );
+                }
+
                 $confirmations = $DB->get_records(
                     'quiz_aigrader_criteria',
                     ['quizid' => $cm->instance, 'confirmedby' => $userid]
@@ -464,6 +551,21 @@ class provider implements
                     );
                 }
             } else if ($context instanceof context_system) {
+                $comments = $DB->get_records('quiz_aigrader_comments', ['userid' => $userid], 'timecreated ASC');
+                if ($comments) {
+                    $data = [];
+                    foreach ($comments as $comment) {
+                        $data[] = (object) [
+                            'comment' => $comment->comment,
+                            'timecreated' => transform::datetime($comment->timecreated),
+                        ];
+                    }
+                    writer::with_context($context)->export_data(
+                        [get_string('privacy:path:comments', 'quiz_aigrader')],
+                        (object) ['comments' => $data]
+                    );
+                }
+
                 $schedules = $DB->get_records('quiz_aigrader_schedules', ['userid' => $userid]);
                 if ($schedules) {
                     $data = [];
@@ -505,10 +607,12 @@ class provider implements
             $DB->delete_records('quiz_aigrader_attempt_ctx', ['quizid' => $cm->instance]);
             $DB->delete_records('quiz_aigrader_grading_logs', ['quizid' => $cm->instance]);
             $DB->delete_records('quiz_aigrader_decisions', ['quizid' => $cm->instance]);
+            $DB->delete_records('quiz_aigrader_pending', ['quizid' => $cm->instance]);
             // Confirmed criteria are the quiz's marking setup and stay; who confirmed them goes.
             $DB->set_field('quiz_aigrader_criteria', 'confirmedby', 0, ['quizid' => $cm->instance]);
         } else if ($context instanceof context_system) {
             $DB->delete_records('quiz_aigrader_schedules');
+            $DB->delete_records('quiz_aigrader_comments');
         }
     }
 
@@ -563,8 +667,15 @@ class provider implements
                     0,
                     ['quizid' => $cm->instance, 'confirmedby' => $userid]
                 );
+                // A waiting suggestion is only a draft: either person's request removes it.
+                $DB->delete_records_select(
+                    'quiz_aigrader_pending',
+                    'quizid = :quizid AND (userid = :learnerid OR graderid = :assessorid)',
+                    ['quizid' => $cm->instance, 'learnerid' => $userid, 'assessorid' => $userid]
+                );
             } else if ($context instanceof context_system) {
                 $DB->delete_records('quiz_aigrader_schedules', ['userid' => $userid]);
+                $DB->delete_records('quiz_aigrader_comments', ['userid' => $userid]);
             }
         }
     }
@@ -629,8 +740,15 @@ class provider implements
                 "quizid = :quizid AND confirmedby {$insql}",
                 $params
             );
+            [$insql2, $inparams2] = $DB->get_in_or_equal($userids, SQL_PARAMS_NAMED, 'g');
+            $DB->delete_records_select(
+                'quiz_aigrader_pending',
+                "quizid = :quizid AND (userid {$insql} OR graderid {$insql2})",
+                array_merge($params, $inparams2)
+            );
         } else if ($context instanceof context_system) {
             $DB->delete_records_select('quiz_aigrader_schedules', "userid {$insql}", $inparams);
+            $DB->delete_records_select('quiz_aigrader_comments', "userid {$insql}", $inparams);
         }
     }
 
@@ -648,6 +766,10 @@ class provider implements
             'quiz_aigrader_report_startdate' => 'privacy:preference:reportstartdate',
             'quiz_aigrader_report_enddate' => 'privacy:preference:reportenddate',
             'quiz_aigrader_report_graderid' => 'privacy:preference:reportgraderid',
+            'quiz_aigrader_groupby' => 'privacy:preference:groupby',
+            'quiz_aigrader_openall' => 'privacy:preference:openall',
+            'quiz_aigrader_order' => 'privacy:preference:order',
+            'quiz_aigrader_critcheck_folded' => 'privacy:preference:critcheckfolded',
         ];
 
         foreach ($simple as $name => $stringid) {
@@ -699,6 +821,17 @@ class provider implements
         }
 
         return $found;
+    }
+
+    /**
+     * Whether the given user has saved any feedback comments.
+     *
+     * @param int $userid The user to check.
+     * @return bool True if the user has at least one comment.
+     */
+    protected static function has_comments(int $userid): bool {
+        global $DB;
+        return $DB->record_exists('quiz_aigrader_comments', ['userid' => $userid]);
     }
 
     /**

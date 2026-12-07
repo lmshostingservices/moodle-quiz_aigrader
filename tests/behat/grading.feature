@@ -59,6 +59,15 @@ Feature: Graders review and approve AI suggestions in the Essay Grader
     And I am on the "Task 2 Knowledge quiz > student1 > Attempt 1" "mod_quiz > Attempt review" page
     And I should see "This feedback was drafted with the help of AI, then checked and approved by Sarah Mitchell"
 
+  Scenario: A suggestion is still there after the page is reloaded
+    Given the Essay Grader service is simulated
+    And I am on the "Task 2 Knowledge quiz" "quiz_aigrader > Report" page logged in as "teacher1"
+    When I ask the Essay Grader to suggest a mark for "Priya Sharma"
+    And I wait until "Approve and save to gradebook" "button" exists
+    And I reload the page
+    And I wait until ".aigrader-decision-approve" "css_element" exists
+    Then I should see "Graded" in the ".aigrader-queue" "css_element"
+
   Scenario: A refused site key is reported and no mark is offered
     Given the Essay Grader service refuses the site key
     And I am on the "Task 2 Knowledge quiz" "quiz_aigrader > Report" page logged in as "teacher1"

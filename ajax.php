@@ -234,7 +234,8 @@ try {
     }
 
     // Actions that change something, or spend credits, are accepted only as a POST.
-    $writeactions = ['suggest', 'confirmcriteria', 'resetcriteria', 'uploaddoc', 'deletedoc', 'savesettings'];
+    $writeactions = ['suggest', 'confirmcriteria', 'resetcriteria', 'uploaddoc', 'deletedoc', 'savesettings',
+        'savecomment', 'deletecomment', 'critcheckfold'];
     if (in_array(optional_param('action', '', PARAM_ALPHANUMEXT), $writeactions, true) && !data_submitted()) {
         echo json_encode([
             'ok' => false,
@@ -1436,6 +1437,23 @@ try {
                 $response['feedback'] = get_string('humanreview_notice', 'quiz_aigrader') . "\n\n" . $feedbacktext;
             }
 
+            // Keep the suggestion until the answer is approved, so leaving or reloading the
+            // page does not lose it (or spend another credit to see it again). Not keeping it
+            // is not a reason to withhold it from the assessor now.
+            try {
+                \quiz_aigrader\local\pending::save(
+                    (int)$quiz->id,
+                    (int)$qubaid,
+                    (int)$slot,
+                    (int)$qa->get_database_id(),
+                    (int)$studentid,
+                    (int)$USER->id,
+                    $response
+                );
+            } catch (Exception $e) {
+                debugging('AI Essay Grader: could not keep the suggestion: ' . $e->getMessage(), DEBUG_DEVELOPER);
+            }
+
             // Return the data for teacher review - they click "Approve" to save it.
             echo json_encode($response);
             exit;
@@ -1573,6 +1591,28 @@ try {
                 'date' => userdate($record->timeconfirmed, get_string('strftimedatefullshort', 'langconfig')),
             ]),
         ], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
+    // The grader folded (or reopened) the Marking criteria check: remember it for them.
+    if ($action === 'critcheckfold') {
+        $fingerprint = optional_param('fingerprint', '', PARAM_ALPHANUM);
+        set_user_preference('quiz_aigrader_critcheck_folded', $fingerprint);
+        echo json_encode(['ok' => true]);
+        exit;
+    }
+
+    // An assessor's own saved feedback comments.
+    if ($action === 'listcomments' || $action === 'savecomment' || $action === 'deletecomment') {
+        quiz_aigrader_require_grading($context);
+        if ($action === 'savecomment') {
+            $list = \quiz_aigrader\local\comments::add((int)$USER->id, required_param('comment', PARAM_TEXT));
+        } else if ($action === 'deletecomment') {
+            $list = \quiz_aigrader\local\comments::delete((int)$USER->id, required_param('commentid', PARAM_INT));
+        } else {
+            $list = \quiz_aigrader\local\comments::list((int)$USER->id);
+        }
+        echo json_encode(['ok' => true, 'comments' => $list]);
         exit;
     }
 

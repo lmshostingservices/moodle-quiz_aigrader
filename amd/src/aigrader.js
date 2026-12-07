@@ -1432,174 +1432,12 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification', 'core/log'],
                 return;
             }
 
-            // Build the grade dropdown from the question's own mark scale. Option values are
-            // absolute marks, so what is saved is exactly what the assessor selected.
-            const maxMark = responseMaxMark(resp);
-            if (maxMark === null) {
-                $btn.prop('disabled', false).text(strings.ai_grade);
-                showAlert('error', strings.error_grading, strings.error_nomaxmark);
+            if (!showSuggestion(id, qubaid, slot, $btn, resp, {quiet: !!callback})) {
                 if (callback) {
                     callback({ok: false});
                 }
                 return;
             }
-            const suggestedMark = responseSuggestedMark(resp, maxMark);
-            const gradeOptions = buildMarkOptions(maxMark, suggestedMark, normaliseCriteria(resp));
-            // The headline figure on the card, reported out of 100 the way the reference
-            // screens show it, independently of the question's own mark scale.
-            const suggestedLabel = strings.suggested_grade
-                .replace('{$a->mark}', formatMark(Math.round((suggestedMark / maxMark) * 100)))
-                .replace('{$a->maxmark}', '100');
-
-            // Feedback may arrive as an object of sections rather than a string.
-            const feedbackRaw = feedbackToText(resp.feedback);
-            // The criteria breakdown the learner will see, and the unfiltered feedback the
-            // card re-derives from whenever the assessor changes the mark. The preview and
-            // the textarea are filled by refreshFeedbackForCard() once the card is in the
-            // DOM, so there is exactly one code path that decides what the learner receives.
-            // The criteria are held as data on the card. The editor is rendered from it,
-            // and the learner-facing HTML is regenerated from it whenever a score changes,
-            // so the two can never drift apart.
-            const criteriaData = normaliseCriteria(resp);
-            const criteriaHtml = renderCriteriaHtml(criteriaData);
-            const criteriaEditor = renderCriteriaEditor(criteriaData, id);
-            const feedbackPreview = '';
-
-            log('Attempt context:', {
-                attemptNum: resp.attemptnum,
-                maxAttempts: resp.maxattempts,
-                previousAttempt: resp.previousattempt
-            });
-
-            const attemptBadge = renderAttemptBadge(resp);
-            const previousAttemptHtml = renderPreviousAttempt(resp);
-
-            // Hide the initial actions row and show the feedback area
-            $('#initial-actions-' + id).hide();
-
-            // Show full-width feedback with beautiful formatted preview
-            $('#feedback-' + id)
-                .show()
-                .css('display', 'block')
-                .html(`
-                    <div class="aigrader-feedback-card aigrader-pending-approval">
-                        <div class="aigrader-feedback-topline">${attemptBadge}</div>
-                        ${previousAttemptHtml}
-                        <input type="hidden" id="feedback-source-${id}" value="${escapeHtml(feedbackRaw)}">
-                        <input type="hidden" id="criteria-${id}" value="${escapeHtml(criteriaHtml)}">
-                        <input type="hidden" id="criteriadata-${id}" value="${escapeHtml(JSON.stringify(criteriaData))}">
-                        <input type="hidden" id="maxmark-${id}" value="${maxMark}">
-                        ${renderCriteriaContext(resp)}
-                        <div id="criteria-editor-${id}">${criteriaEditor}</div>
-                        <div class="aigrader-preview-label">${escapeHtml(strings.learner_preview)}</div>
-                        <div class="aigrader-feedback-preview" id="feedback-preview-${id}">${feedbackPreview}</div>
-                        <div id="policy-note-${id}"></div>
-                        <div class="aigrader-feedback-barline">
-                            <span class="aigrader-feedback-label">${escapeHtml(strings.feedback_to_learner)}</span>
-                            <span class="aigrader-feedback-barline-right">
-                                ${resp.languagelabel
-                                    ? `<span class="${BADGE_PILL_SUBTLE} aigrader-lang-pill">`
-                                        + `${escapeHtml(resp.languagelabel)}</span>`
-                                    : ''}
-                                <span class="mds-badge mds-badge--pill mds-badge--success aigrader-saved-pill"
-                                      id="saved-pill-${id}"
-                                      hidden>${escapeHtml(strings.changes_saved)}</span>
-                                <span class="mds-select aigrader-grade-select">
-                                    <span class="mds-select-label-row">
-                                        <label class="mds-select-label"
-                                               for="grade-select-${id}">${strings.grade_label}</label>
-                                    </span>
-                                    <span class="mds-select-field-wrapper">
-                                        <select class="mds-select-field aigrader-grade-dropdown"
-                                                id="grade-select-${id}">
-                                            ${gradeOptions}
-                                        </select>
-                                    </span>
-                                </span>
-                                <button type="button" data-id="${id}"
-                                        class="${BTN_SM_OUTLINE} aigrader-toggle-edit-btn">
-                                    <svg class="ag-icon-xs" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"
-                                         fill="none" stroke="currentColor" stroke-width="2">
-                                        <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
-                                        <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
-                                    </svg>
-                                    ${escapeHtml(strings.edit)}
-                                </button>
-                                <span class="aigrader-edit-actions" id="edit-actions-${id}" hidden>
-                                    <button type="button" data-id="${id}"
-                                            class="${BTN_SM_PRIMARY} aigrader-save-edit-btn">
-                                        <svg class="ag-icon-xs" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"
-                                             fill="none" stroke="currentColor" stroke-width="2">
-                                            <polyline points="20 6 9 17 4 12"/>
-                                        </svg>
-                                        ${escapeHtml(strings.save_changes)}
-                                    </button>
-                                    <button type="button" data-id="${id}"
-                                            class="${BTN_SM_OUTLINE} aigrader-cancel-edit-btn">
-                                        ${escapeHtml(strings.cancel)}
-                                    </button>
-                                </span>
-                            </span>
-                        </div>
-                        <textarea class="mds-textarea-field aigrader-feedback-edit" id="feedback-edit-${id}" readonly
-                                  aria-label="${escapeHtml(strings.feedback_to_learner)}"></textarea>
-                        <div class="aigrader-approval-actions">
-                            <span class="aigrader-review-hint" id="review-hint-${id}"
-                                  hidden>${escapeHtml(strings.read_answer_first)}</span>
-                            <button type="button"
-                                    class="${BTN_MD_PRIMARY} aigrader-approve-btn ag-btn-base ag-btn-primary"
-                                    data-qubaid="${qubaid}" data-slot="${slot}" data-id="${id}">
-                                <i class="fa-solid fa-thumbs-up ag-icon-sm" aria-hidden="true"></i>
-                                ${strings.approve_save}
-                            </button>
-                        </div>
-                    </div>`
-                );
-
-            // FIX: Set textarea value directly via DOM .value (bypasses jQuery .html()
-            // HTML-entity parsing). Without this, AI feedback containing &, <, >, or the
-            // string </textarea> gets mangled by the browser's HTML parser when the card
-            // is injected via .html()  -  causing .val() to return corrupt/empty text at
-            // approve time, silently saving wrong or empty feedback to Moodle.
-            // One path fills the textarea and the preview, so they cannot disagree.
-            refreshFeedbackForCard(id);
-            setRowStatus(id, 'graded');
-            // The row's own Decision cell: the suggested mark on the question's own scale, and Approve.
-            $(`.aigrader-card[data-rowid="${id}"]`)
-                .attr('data-suggested', formatMark(suggestedMark) + ' / ' + formatMark(maxMark));
-            renderDecision(id, 'graded');
-            // Grading one response opens its card. Grade all leaves the queue closed, so
-            // the assessor sees each row turn to Graded instead of the page filling with
-            // every card at once.
-            if (!callback) {
-                setRowExpanded(id, true);
-            }
-
-            // The headline figure belongs in the card header, top right, per the reference.
-            $('#suggested-' + id)
-                .text(suggestedLabel)
-                .addClass('aigrader-suggested-grade mds-badge badge mds-badge--success mds-badge--subtle');
-
-            // Update grade label to show pending
-            $('#grade-' + id)
-                .text(resp.grade)
-                .addClass('aigrader-grade-pending');
-
-            // Update credits
-            if (resp.credits !== undefined) {
-                updateCredits(resp.credits);
-            }
-
-            // Hide the AI Grade button: it is replaced by the Approve flow, and the
-            // essay count is taken from the buttons still showing.
-            $btn.hide().css('display', 'none').prop('disabled', true);
-
-            // Start review countdown on this approve button if min_review_time is set
-            var $approveBtn = $(`.aigrader-approve-btn[data-id="${id}"]`);
-            if ($approveBtn.length) {
-                startReviewCountdown($approveBtn);
-            }
-
             if (callback) {
                 callback({ok: true});
             }
@@ -1615,6 +1453,193 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification', 'core/log'],
                 showAlert('error', strings.error, strings.error_connection);
             }
         });
+    }
+
+    /**
+     * Show a suggestion on its answer: the card, the row's decision and the mark.
+     *
+     * Used for a suggestion that has just arrived and for one kept from earlier, which the
+     * page shows again when it loads, so the two always look the same.
+     *
+     * @param {String} id The row identifier, qubaid-slot.
+     * @param {Number} qubaid The question usage.
+     * @param {Number} slot The slot.
+     * @param {jQuery} $btn The answer's AI grade button.
+     * @param {Object} resp The suggestion.
+     * @param {Object} opts quiet: part of a bulk run, leave the card closed; restored: kept from earlier.
+     * @return {Boolean} False when the suggestion could not be shown.
+     */
+    function showSuggestion(id, qubaid, slot, $btn, resp, opts) {
+        // Build the grade dropdown from the question's own mark scale. Option values are
+        // absolute marks, so what is saved is exactly what the assessor selected.
+        const maxMark = responseMaxMark(resp);
+        if (maxMark === null) {
+            $btn.prop('disabled', false).text(strings.ai_grade);
+            if (!opts.restored) {
+                showAlert('error', strings.error_grading, strings.error_nomaxmark);
+            }
+            return false;
+        }
+        const suggestedMark = responseSuggestedMark(resp, maxMark);
+        const gradeOptions = buildMarkOptions(maxMark, suggestedMark, normaliseCriteria(resp));
+        // The headline figure on the card, on the question's own scale, the same as the
+        // row, the bar and the gradebook show it (it read "70 / 100" beside "7 / 10").
+        const suggestedLabel = strings.suggested_grade
+            .replace('{$a->mark}', formatMark(suggestedMark))
+            .replace('{$a->maxmark}', formatMark(maxMark));
+
+        // Feedback may arrive as an object of sections rather than a string.
+        const feedbackRaw = feedbackToText(resp.feedback);
+        // The criteria breakdown the learner will see, and the unfiltered feedback the
+        // card re-derives from whenever the assessor changes the mark. The preview and
+        // the textarea are filled by refreshFeedbackForCard() once the card is in the
+        // DOM, so there is exactly one code path that decides what the learner receives.
+        // The criteria are held as data on the card. The editor is rendered from it,
+        // and the learner-facing HTML is regenerated from it whenever a score changes,
+        // so the two can never drift apart.
+        const criteriaData = normaliseCriteria(resp);
+        const criteriaHtml = renderCriteriaHtml(criteriaData);
+        const criteriaEditor = renderCriteriaEditor(criteriaData, id);
+        const feedbackPreview = '';
+
+        log('Attempt context:', {
+            attemptNum: resp.attemptnum,
+            maxAttempts: resp.maxattempts,
+            previousAttempt: resp.previousattempt
+        });
+
+        const attemptBadge = renderAttemptBadge(resp);
+        const previousAttemptHtml = renderPreviousAttempt(resp);
+
+        // Hide the initial actions row and show the feedback area
+        $('#initial-actions-' + id).hide();
+
+        // Show full-width feedback with beautiful formatted preview
+        $('#feedback-' + id)
+            .show()
+            .css('display', 'block')
+            .html(`
+                <div class="aigrader-feedback-card aigrader-pending-approval">
+                    <div class="aigrader-feedback-topline">${attemptBadge}</div>
+                    ${previousAttemptHtml}
+                    <input type="hidden" id="feedback-source-${id}" value="${escapeHtml(feedbackRaw)}">
+                    <input type="hidden" id="criteria-${id}" value="${escapeHtml(criteriaHtml)}">
+                    <input type="hidden" id="criteriadata-${id}" value="${escapeHtml(JSON.stringify(criteriaData))}">
+                    <input type="hidden" id="maxmark-${id}" value="${maxMark}">
+                    ${renderCriteriaContext(resp)}
+                    <div id="criteria-editor-${id}">${criteriaEditor}</div>
+                    <div class="aigrader-preview-label">${escapeHtml(strings.learner_preview)}</div>
+                    <div class="aigrader-feedback-preview" id="feedback-preview-${id}">${feedbackPreview}</div>
+                    <div id="policy-note-${id}"></div>
+                    <div class="aigrader-feedback-barline">
+                        <span class="aigrader-feedback-label">${escapeHtml(strings.feedback_to_learner)}</span>
+                        <span class="aigrader-feedback-barline-right">
+                            ${resp.languagelabel
+                                ? `<span class="${BADGE_PILL_SUBTLE} aigrader-lang-pill">`
+                                    + `${escapeHtml(resp.languagelabel)}</span>`
+                                : ''}
+                            <span class="mds-badge mds-badge--pill mds-badge--success aigrader-saved-pill"
+                                  id="saved-pill-${id}"
+                                  hidden>${escapeHtml(strings.changes_saved)}</span>
+                            <span class="mds-select aigrader-grade-select">
+                                <span class="mds-select-label-row">
+                                    <label class="mds-select-label"
+                                           for="grade-select-${id}">${strings.grade_label}</label>
+                                </span>
+                                <span class="mds-select-field-wrapper">
+                                    <select class="mds-select-field aigrader-grade-dropdown"
+                                            id="grade-select-${id}">
+                                        ${gradeOptions}
+                                    </select>
+                                </span>
+                            </span>
+                            <button type="button" data-id="${id}"
+                                    class="${BTN_SM_OUTLINE} aigrader-toggle-edit-btn">
+                                <svg class="ag-icon-xs" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"
+                                     fill="none" stroke="currentColor" stroke-width="2">
+                                    <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
+                                    <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+                                </svg>
+                                ${escapeHtml(strings.edit)}
+                            </button>
+                            <span class="aigrader-edit-actions" id="edit-actions-${id}" hidden>
+                                <button type="button" data-id="${id}"
+                                        class="${BTN_SM_PRIMARY} aigrader-save-edit-btn">
+                                    <svg class="ag-icon-xs" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"
+                                         fill="none" stroke="currentColor" stroke-width="2">
+                                        <polyline points="20 6 9 17 4 12"/>
+                                    </svg>
+                                    ${escapeHtml(strings.save_changes)}
+                                </button>
+                                <button type="button" data-id="${id}"
+                                        class="${BTN_SM_OUTLINE} aigrader-cancel-edit-btn">
+                                    ${escapeHtml(strings.cancel)}
+                                </button>
+                            </span>
+                        </span>
+                    </div>
+                    <textarea class="mds-textarea-field aigrader-feedback-edit" id="feedback-edit-${id}" readonly
+                              aria-label="${escapeHtml(strings.feedback_to_learner)}"></textarea>
+                    <div class="aigrader-approval-actions">
+                        <span class="aigrader-review-hint" id="review-hint-${id}"
+                              hidden>${escapeHtml(strings.read_answer_first)}</span>
+                        <button type="button"
+                                class="${BTN_MD_PRIMARY} aigrader-approve-btn ag-btn-base ag-btn-primary"
+                                data-qubaid="${qubaid}" data-slot="${slot}" data-id="${id}">
+                            <i class="fa-solid fa-thumbs-up ag-icon-sm" aria-hidden="true"></i>
+                            ${strings.approve_save}
+                        </button>
+                    </div>
+                </div>`
+            );
+
+        // FIX: Set textarea value directly via DOM .value (bypasses jQuery .html()
+        // HTML-entity parsing). Without this, AI feedback containing &, <, >, or the
+        // string </textarea> gets mangled by the browser's HTML parser when the card
+        // is injected via .html()  -  causing .val() to return corrupt/empty text at
+        // approve time, silently saving wrong or empty feedback to Moodle.
+        // One path fills the textarea and the preview, so they cannot disagree.
+        refreshFeedbackForCard(id);
+        setRowStatus(id, 'graded');
+        // The row's own Decision cell: the suggested mark on the question's own scale, and Approve.
+        $(`.aigrader-card[data-rowid="${id}"]`)
+            .attr('data-suggested', formatMark(suggestedMark) + ' / ' + formatMark(maxMark));
+        renderDecision(id, 'graded');
+        // Grading one response opens its card. Grade all leaves the queue closed, so
+        // the assessor sees each row turn to Graded instead of the page filling with
+        // every card at once.
+        if (!opts.quiet && !opts.restored) {
+            setRowExpanded(id, true);
+        }
+
+        // The headline figure belongs in the card header, top right, per the reference.
+        $('#suggested-' + id)
+            .text(suggestedLabel)
+            .addClass('aigrader-suggested-grade mds-badge badge mds-badge--success mds-badge--subtle');
+
+        // The Grade column: the same mark, with the result word when the service gives one.
+        const resultWord = (typeof resp.grade === 'string' && !/^[\d.\s/%]+$/.test(resp.grade)) ? resp.grade : '';
+        $('#grade-' + id)
+            .text(formatMark(suggestedMark) + ' / ' + formatMark(maxMark) + (resultWord ? ' · ' + resultWord : ''))
+            .addClass('aigrader-grade-pending');
+
+        // Update credits
+        if (resp.credits !== undefined && !opts.restored) {
+            updateCredits(resp.credits);
+        }
+
+        // Hide the AI Grade button: it is replaced by the Approve flow, and the
+        // essay count is taken from the buttons still showing.
+        $btn.hide().css('display', 'none').prop('disabled', true);
+
+        // Start review countdown on this approve button if min_review_time is set
+        var $approveBtn = $(`.aigrader-approve-btn[data-id="${id}"]`);
+        if ($approveBtn.length) {
+            startReviewCountdown($approveBtn);
+        }
+        needSuggestion.delete(id);
+        updateEssayCount();
+        return true;
     }
 
     /**
@@ -1776,6 +1801,68 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification', 'core/log'],
         updateStickyBar();
     }
 
+    /** @var {Number} Answers approved since the page opened. */
+    let approvedThisVisit = 0;
+
+    /**
+     * When the last answer in this view is approved, say so: the queue is finished.
+     *
+     * @return {void}
+     */
+    function checkAllMarked() {
+        const $queue = $('.aigrader-queue');
+        const shown = parseInt($queue.attr('data-shown'), 10) || 0;
+        if (!shown || approvedThisVisit < shown || $('#aigrader-finished').length) {
+            return;
+        }
+        const $done = $(`<div id="aigrader-finished" class="aigrader-finished" role="status">
+            <i class="fa-solid fa-circle-check aigrader-finished-icon" aria-hidden="true"></i>
+            <div>
+                <div class="aigrader-finished-title">${escapeHtml(strings.finished_title)}</div>
+                <div class="aigrader-finished-text">${escapeHtml(strings.finished_text.replace('{$a}', approvedThisVisit))}</div>
+            </div>
+            <a class="${BTN_SM_PRIMARY} aigrader-finished-back" href="${escapeHtml(config.quizurl || '#')}">`
+                + `${escapeHtml(strings.finished_back)}</a>
+        </div>`);
+        $queue.before($done);
+        window.scrollTo({top: Math.max(0, $done.offset().top - 120), behavior: 'smooth'});
+        hideStickyBar();
+    }
+
+    /** @var {Map} Answers in this view still without a suggestion, on every page: id to {q, s}. */
+    const needSuggestion = new Map();
+
+    /** @var {Number} Answers on other pages given a suggestion by the current Grade all. */
+    let offPageDone = 0;
+
+    /**
+     * Read what the page holds: answers still to suggest, and suggestions kept from earlier.
+     *
+     * A kept suggestion is shown on its answer exactly as when it first arrived, without
+     * spending anything to see it again.
+     *
+     * @return {void}
+     */
+    function restoreSuggestions() {
+        let todo = [];
+        let kept = {};
+        try {
+            todo = JSON.parse($('#aigrader-needsuggestion-data').text() || '[]');
+            kept = JSON.parse($('#aigrader-pending-data').text() || '{}');
+        } catch (e) {
+            log('Could not read the kept suggestions', e);
+        }
+        todo.forEach(entry => needSuggestion.set(`${entry.q}-${entry.s}`, entry));
+        Object.keys(kept).forEach(id => {
+            const $card = $(`.aigrader-card[data-rowid="${id}"]`);
+            const $btn = $card.find('.aigrader-grade-btn');
+            const parts = id.split('-');
+            if ($card.length && $btn.length) {
+                showSuggestion(id, parseInt(parts[0], 10), parseInt(parts[1], 10), $btn, kept[id], {restored: true});
+            }
+        });
+    }
+
     /** @var {String|null} The answer the bar at the foot of the screen is about. */
     let currentId = null;
 
@@ -1838,16 +1925,21 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification', 'core/log'],
         if (!$chip.length) {
             return;
         }
-        const $badge = $chip.find('.mds-badge');
         const left = Math.max(0, (parseInt($chip.attr('data-left'), 10) || 0) - 1);
+        const total = Math.max(left, parseInt($chip.attr('data-total'), 10) || 0);
         $chip.attr('data-left', left);
+        // The ring fills as the question's answers are marked.
+        const percent = total > 0 ? Math.round(((total - left) * 100) / total) : 100;
+        $chip.find('.aigrader-qchip-ring').css('--aigrader-qchip-p', percent + '%');
         if (left > 0) {
-            $badge.text(strings.qchip_left.replace('{$a}', left));
+            $chip.find('.aigrader-qchip-left').text(strings.qchip_left.replace('{$a}', left));
             return;
         }
+        // All marked: the whole icon turns green, with a tick in place of the number.
         $chip.addClass('aigrader-qchip-done');
-        $badge.removeClass('mds-badge--secondary').addClass('mds-badge--success').text(strings.qchip_allmarked);
-        $chip.prepend('<i class="fa-solid fa-circle-check ag-icon-sm" aria-hidden="true"></i> ');
+        $chip.find('.aigrader-qchip-left').text(strings.qchip_allmarked);
+        $chip.find('.aigrader-qchip-ring').html('<i class="fa-solid fa-check" aria-hidden="true"></i>');
+        checkAllMarked();
     }
 
     /**
@@ -2060,6 +2152,141 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification', 'core/log'],
         }
     }
 
+    /** @var {Array|null} The assessor's saved comments, once loaded. */
+    let savedComments = null;
+
+    /**
+     * Fill every comment picker on the page from the saved comments.
+     *
+     * @return {void}
+     */
+    function renderCommentPickers() {
+        const list = savedComments || [];
+        const options = `<option value="">${escapeHtml(list.length ? strings.comments_insert : strings.comments_none)}</option>`
+            + list.map(c => `<option value="${c.id}">${escapeHtml(c.comment.length > 90
+                ? c.comment.slice(0, 87) + '...' : c.comment)}</option>`).join('');
+        $('.aigrader-comment-picker').each(function() {
+            $(this).html(options).prop('disabled', !list.length);
+        });
+        $('.aigrader-comment-remove').prop('disabled', !list.length);
+    }
+
+    /**
+     * Ask the server for the comments, or change them, and redraw the pickers.
+     *
+     * @param {Object} data The action and its parameters.
+     * @return {void}
+     */
+    function commentsRequest(data) {
+        $.post(config.ajaxurl, Object.assign({sesskey: config.sesskey, cmid: config.cmid}, data), null, 'json')
+            .done(resp => {
+                if (resp && resp.ok) {
+                    savedComments = resp.comments || [];
+                    renderCommentPickers();
+                }
+            });
+    }
+
+    /**
+     * Show or hide the saved-comments bar under an answer's feedback while it is being edited.
+     *
+     * @param {String} id The row identifier, qubaid-slot.
+     * @param {Boolean} show Whether the feedback is being edited.
+     * @return {void}
+     */
+    function showCommentBar(id, show) {
+        let $bar = $('#comment-bar-' + id);
+        if (!$bar.length) {
+            $bar = $(`<div class="aigrader-comment-bar" id="comment-bar-${id}" hidden>
+                <label class="aigrader-sr-only" for="comment-picker-${id}">${escapeHtml(strings.comments_insert)}</label>
+                <select class="${config.selectClass || 'form-select'} aigrader-comment-picker" id="comment-picker-${id}"
+                        data-id="${id}"></select>
+                <button type="button" class="${BTN_SM_OUTLINE} aigrader-comment-save" data-id="${id}">
+                    <i class="fa-regular fa-bookmark ag-icon-sm" aria-hidden="true"></i> ${escapeHtml(strings.comments_save)}
+                </button>
+                <button type="button" class="${BTN_SM_OUTLINE} aigrader-comment-remove" data-id="${id}"
+                        title="${escapeHtml(strings.comments_remove_hint)}">
+                    ${escapeHtml(strings.comments_remove)}
+                </button>
+            </div>`);
+            $('#feedback-edit-' + id).after($bar);
+        }
+        $bar.prop('hidden', !show);
+        if (show) {
+            if (savedComments === null) {
+                savedComments = [];
+                commentsRequest({action: 'listcomments'});
+            }
+            renderCommentPickers();
+        }
+    }
+
+    /**
+     * Open the answer before the current one.
+     *
+     * @return {void}
+     */
+    function goToPreviousAnswer() {
+        const $cards = visibleCards();
+        const from = currentId ? $cards.index($(`.aigrader-card[data-rowid="${currentId}"]`)) : $cards.length;
+        if (from <= 0) {
+            return;
+        }
+        const $prev = $cards.eq(from - 1);
+        if (currentId) {
+            setRowExpanded(currentId, false);
+        }
+        const id = String($prev.data('rowid'));
+        setRowExpanded(id, true);
+        window.scrollTo({top: $prev.offset().top - 90, behavior: 'smooth'});
+    }
+
+    /**
+     * Keyboard shortcuts on the marking screen.
+     *
+     * J and K move to the next and previous answer, O opens or closes it, G asks for a
+     * suggestion, E edits the feedback, A approves, and ? lists them. Never while typing.
+     *
+     * @param {KeyboardEvent} e The key press.
+     * @return {void}
+     */
+    function handleShortcut(e) {
+        if (e.ctrlKey || e.metaKey || e.altKey) {
+            return;
+        }
+        const t = e.target;
+        if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) {
+            return;
+        }
+        const key = e.key;
+        const $card = currentId ? $(`.aigrader-card[data-rowid="${currentId}"]`) : $();
+        const actions = {
+            j: () => goToNextAnswer(),
+            k: () => goToPreviousAnswer(),
+            o: () => {
+                if (currentId) {
+                    setRowExpanded(currentId, $('#detail-' + currentId).prop('hidden'));
+                } else {
+                    goToNextAnswer();
+                }
+            },
+            g: () => $card.find('.aigrader-grade-btn:visible:not(:disabled)').first().trigger('click'),
+            e: () => $('.aigrader-stickybar-edit').trigger('click'),
+            a: () => {
+                const $approve = $card.find('.aigrader-approve-btn:not(:disabled)').first();
+                if ($approve.length) {
+                    $approve.trigger('click');
+                }
+            },
+            '?': () => $('#aigrader-shortcuts').prop('hidden', !$('#aigrader-shortcuts').prop('hidden')),
+        };
+        const run = actions[key === '?' ? '?' : String(key).toLowerCase()];
+        if (run && (key !== 'e' || currentId)) {
+            e.preventDefault();
+            run();
+        }
+    }
+
     /**
      * Close the open answer and open the next one that is not yet approved.
      *
@@ -2207,7 +2434,7 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification', 'core/log'],
             // adjusted mark can never be displayed back as if it had been saved.
             const savedMark = resp.mark !== undefined ? parseFloat(resp.mark) : mark;
             const savedMax = responseMaxMark(resp);
-            const gradeLabel = formatMark(savedMark) + '/' + (savedMax === null ? '?' : formatMark(savedMax));
+            const gradeLabel = formatMark(savedMark) + ' / ' + (savedMax === null ? '?' : formatMark(savedMax));
 
             // The card is kept, not rebuilt: the assessor keeps the criteria breakdown and
             // the feedback in front of them, and only the controls change state. Rebuilding
@@ -2239,8 +2466,10 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification', 'core/log'],
             // closes after a moment, unless the bar has already moved on to the next answer.
             renderDecision(id, 'approved');
             $(`.aigrader-card[data-rowid="${id}"]`).addClass('aigrader-row-approved');
+            approvedThisVisit++;
             countDownQuestionChip(slot);
             updateEssayCount();
+            checkAllMarked();
             setTimeout(() => {
                 if (currentId !== id) {
                     setRowExpanded(id, false);
@@ -2267,18 +2496,8 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification', 'core/log'],
      * @return {void}
      */
     function updateEssayCount() {
-        // Count ungraded essays (for Grade All)
-        const ungradedCount = $('.aigrader-card:not(.aigrader-search-hidden) .aigrader-grade-btn:not(:disabled)').length;
-        // Grade All works on the page on screen. When the view runs to more pages, say so in
-        // the count ("50 of 100"), so it is not read as the whole queue.
-        const queueTotal = parseInt($('#aigrader-gradeall-btn').data('queueTotal'), 10) || 0;
-        const onPage = $('.aigrader-card').length;
-        if (queueTotal > onPage && strings.grade_all_of) {
-            $('#aigrader-essay-count').text(strings.grade_all_of
-                .replace('{$a->count}', ungradedCount).replace('{$a->total}', queueTotal));
-        } else {
-            $('#aigrader-essay-count').text(ungradedCount);
-        }
+        const ungradedCount = gradeAllTargets().length;
+        $('#aigrader-essay-count').text(ungradedCount);
 
         // Disable Grade All button if no essays to grade
         if (ungradedCount === 0) {
@@ -2286,6 +2505,67 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification', 'core/log'],
         } else {
             $('#aigrader-gradeall-btn').prop('disabled', false).removeClass('aigrader-btn-disabled');
         }
+    }
+
+    /**
+     * The answers Grade all will ask about.
+     *
+     * Every answer in this view still without a suggestion, on every page. While the search
+     * box on the page is narrowing the rows, only the rows it leaves showing.
+     *
+     * @return {Array} Entries of {id, qubaid, slot, $btn}; $btn is empty for an answer on another page.
+     */
+    function gradeAllTargets() {
+        const searching = ($('#aigrader-search').val() || '').trim() !== '';
+        const out = [];
+        if (searching) {
+            $('.aigrader-card:not(.aigrader-search-hidden) .aigrader-grade-btn:not(:disabled)').each(function() {
+                const $btn = $(this);
+                out.push({id: `${$btn.data('qubaid')}-${$btn.data('slot')}`,
+                    qubaid: $btn.data('qubaid'), slot: $btn.data('slot'), $btn: $btn});
+            });
+            return out;
+        }
+        needSuggestion.forEach((entry, id) => {
+            const $btn = $(`.aigrader-card[data-rowid="${id}"] .aigrader-grade-btn:not(:disabled)`);
+            // On this page but with no button (an attachment-only answer, or one in flight): skip.
+            if (!$btn.length && $(`.aigrader-card[data-rowid="${id}"]`).length) {
+                return;
+            }
+            out.push({id: id, qubaid: entry.q, slot: entry.s, $btn: $btn});
+        });
+        return out;
+    }
+
+    /**
+     * Ask for a suggestion for an answer that is not on this page.
+     *
+     * The server keeps it, so the answer shows it when its page is opened.
+     *
+     * @param {Object} entry The answer: id, qubaid and slot.
+     * @param {Function} callback Called with the reply.
+     * @return {void}
+     */
+    function suggestOffPage(entry, callback) {
+        $.post(config.ajaxurl, {
+            action: 'suggest',
+            sesskey: config.sesskey,
+            cmid: config.cmid,
+            qubaid: entry.qubaid,
+            slot: entry.slot,
+            language: $('#aigrader-feedback-language').val() || config.language || ''
+        }, null, 'json')
+        .done(resp => {
+            if (resp && resp.ok) {
+                needSuggestion.delete(entry.id);
+                offPageDone++;
+                if (resp.credits !== undefined) {
+                    updateCredits(resp.credits);
+                }
+            }
+            callback(resp || {ok: false});
+        })
+        .fail(() => callback({ok: false, 'error_code': 'CONNECTION', message: strings.error_connection}));
     }
 
     /**
@@ -2297,15 +2577,16 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification', 'core/log'],
      * @return {void}
      */
     function gradeAll() {
-        // Only select buttons that are NOT inside a hidden (search-filtered) card
-        const buttons = $('.aigrader-card:not(.aigrader-search-hidden) .aigrader-grade-btn:not(:disabled)');
+        // Every answer in this view without a suggestion, this page first, then the rest.
+        const targets = gradeAllTargets().sort((a, b) => (b.$btn.length ? 1 : 0) - (a.$btn.length ? 1 : 0));
 
-        if (!buttons.length) {
+        if (!targets.length) {
             showAlert('warning', strings.no_essays, strings.no_essays_message);
             return;
         }
 
-        const total = buttons.length;
+        const total = targets.length;
+        offPageDone = 0;
         const parallellimit = 2;
         const delaybetween = 100;
         let completed = 0;
@@ -2346,16 +2627,22 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification', 'core/log'],
                         'success',
                         strings.grading_complete,
                         strings.grading_complete_message.replace('{$a}', succeeded)
+                            + (offPageDone ? ' ' + strings.grading_otherpages.replace('{$a}', offPageDone) : '')
                     );
                 }
+                updateEssayCount();
                 return;
             }
 
             while (!stopped && activerequests < parallellimit && currentindex < total) {
-                const $btn = $(buttons[currentindex]);
+                const target = targets[currentindex];
                 currentindex++;
                 activerequests++;
-                gradeOneAsync($btn.data('qubaid'), $btn.data('slot'), $btn, oneFinished);
+                if (target.$btn.length) {
+                    gradeOneAsync(target.qubaid, target.slot, target.$btn, oneFinished);
+                } else {
+                    suggestOffPage(target, oneFinished);
+                }
             }
         }
 
@@ -2655,7 +2942,16 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification', 'core/log'],
     // apart. Keeping a second, positional list in step by hand is how a string ends up
     // displayed under the wrong name.
     const STRING_KEYS = [
-        'grade_all_of',
+        'grading_otherpages',
+        'comments_insert',
+        'comments_none',
+        'comments_save',
+        'comments_saved',
+        'comments_remove',
+        'comments_remove_hint',
+        'finished_title',
+        'finished_text',
+        'finished_back',
         'processing',
         'grading',
         'success',
@@ -2802,6 +3098,59 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification', 'core/log'],
         $(document).on('click', '#aigrader-refresh-btn', fetchCredits);
         $(document).on('click', '.aigrader-alert .mds-alert-dismiss-button', function() {
             $(this).closest('.aigrader-alert').remove();
+        });
+
+        document.addEventListener('keydown', handleShortcut);
+
+        // Saved comments: insert one where the cursor is, save the selected text (or all of
+        // it) as a new one, or remove the one chosen in the list.
+        $(document).on('change', '.aigrader-comment-picker', function() {
+            const id = $(this).data('id');
+            const chosen = (savedComments || []).find(c => String(c.id) === $(this).val());
+            if (!chosen) {
+                return;
+            }
+            const ta = document.getElementById('feedback-edit-' + id);
+            const start = ta.selectionStart ?? ta.value.length;
+            const end = ta.selectionEnd ?? ta.value.length;
+            const before = ta.value.slice(0, start);
+            const gap = before && !/\s$/.test(before) ? ' ' : '';
+            ta.value = before + gap + chosen.comment + ta.value.slice(end);
+            ta.selectionStart = ta.selectionEnd = start + gap.length + chosen.comment.length;
+            $(ta).trigger('input').trigger('focus');
+            $(this).val('');
+        });
+        $(document).on('click', '.aigrader-comment-save', function() {
+            const ta = document.getElementById('feedback-edit-' + $(this).data('id'));
+            const picked = ta.value.slice(ta.selectionStart, ta.selectionEnd).trim();
+            const text = picked || ta.value.trim();
+            if (text) {
+                commentsRequest({action: 'savecomment', comment: text});
+                showAlert('success', strings.success, strings.comments_saved);
+            }
+        });
+        $(document).on('click', '.aigrader-comment-remove', function() {
+            const id = $(this).data('id');
+            const chosen = $('#comment-picker-' + id).val();
+            if (!chosen) {
+                showAlert('info', strings.comments_remove, strings.comments_remove_hint);
+                return;
+            }
+            commentsRequest({action: 'deletecomment', commentid: chosen});
+        });
+        $(document).on('click', '.aigrader-shortcuts-toggle', function(e) {
+            e.preventDefault();
+            $('#aigrader-shortcuts').prop('hidden', !$('#aigrader-shortcuts').prop('hidden'));
+        });
+
+        // Folding the Marking criteria check away is remembered, until what it reports changes.
+        $('#aigrader-critcheck').on('toggle', function() {
+            $.post(config.ajaxurl, {
+                action: 'critcheckfold',
+                sesskey: config.sesskey,
+                cmid: config.cmid,
+                fingerprint: this.open ? '' : ($(this).attr('data-fingerprint') || '')
+            });
         });
 
         $(document).on('click', '.aigrader-expand-btn', function(e) {
@@ -3089,6 +3438,7 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification', 'core/log'],
             $ta.prop('readonly', !editing).toggleClass('is-editing', editing);
             $(`.aigrader-toggle-edit-btn[data-id="${id}"]`).prop('hidden', editing);
             $('#edit-actions-' + id).prop('hidden', !editing);
+            showCommentBar(id, editing);
             if (editing) {
                 $ta.data('ag-before', $ta.val());
                 $ta[0].style.height = 'auto';
@@ -3365,6 +3715,7 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification', 'core/log'],
                     loadDocuments();
                     loadSettings();
                     registerHandlers();
+                    restoreSuggestions();
                     updateEssayCount();
                     updateApproveAllCount();
 

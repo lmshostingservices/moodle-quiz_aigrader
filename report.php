@@ -122,6 +122,7 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
             [[
                 'cmid'    => $cm->id,
                 'quizid'  => $quiz->id,
+                'quizurl' => (new moodle_url('/mod/quiz/view.php', ['id' => $cm->id]))->out(false),
                 'sesskey' => sesskey(),
                 'ajaxurl' => $CFG->wwwroot . '/mod/quiz/report/aigrader/ajax.php',
                 'language' => $userlang,
@@ -1056,9 +1057,6 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
             [
                 'id' => 'aigrader-gradeall-btn',
                 'type' => 'button',
-                // How many answers the current view holds across every page, so the count on
-                // the button can say "50 of 100" instead of looking like the whole queue.
-                'data-queue-total' => (int)($this->queuemeta['shown'] ?? 0),
                 'title' => get_string('grade_all_hint', 'quiz_aigrader'),
                 'class' => 'mds-btn btn btn-primary mds-btn--size-md aigrader-btn aigrader-btn-primary ag-btn-base ag-btn-primary',
             ]
@@ -1375,6 +1373,7 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
                 'full'         => $cleananswer,
                 'rawanswer'    => $rawanswer,
                 'qubaid'       => $record->qubaid,
+                'questionattemptid' => (int)$record->questionattemptid,
                 'attemptno'    => (int)$record->attemptno,
                 'slot'         => $record->slot,
                 'cmid'         => $cm->id,
@@ -1393,7 +1392,11 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
 
         // A learner at a time, or a question at a time.
         $groupby = \quiz_aigrader\local\queue::grouping(optional_param('groupby', '', PARAM_ALPHA));
-        $rows = \quiz_aigrader\local\queue::sort($rows, $groupby);
+        // Inside each group: by name, or from the highest suggested mark down for moderation.
+        $order = \quiz_aigrader\local\queue::order(optional_param('order', '', PARAM_ALPHA));
+        $suggestedmarks = $order === \quiz_aigrader\local\queue::ORDER_MARK
+            ? \quiz_aigrader\local\pending::marks((int)$quiz->id) : [];
+        $rows = \quiz_aigrader\local\queue::sort($rows, $groupby, $order, $suggestedmarks);
 
         // How many answers wait on each essay question, before any search narrows the queue,
         // so the question row always reports the whole queue.
@@ -1427,7 +1430,35 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
         $pageurl = new moodle_url(qualified_me());
         $pageurl->remove_params('page');
         $openall = \quiz_aigrader\local\queue::open_all(optional_param('openall', '', PARAM_ALPHANUM));
+
+        // Suggestions already made for this view, kept until approved, and the answers that
+        // still need one, across every page: Grade all works through all of them.
+        $pendingsuggestions = \quiz_aigrader\local\pending::for_rows((int)$quiz->id, $rows);
+        $needsuggestion = [];
+        foreach ($rows as $r) {
+            if (empty($r['attachmentonly']) && !isset($pendingsuggestions[$r['rowid']])) {
+                $needsuggestion[] = ['q' => (int)$r['qubaid'], 's' => (int)$r['slot']];
+            }
+        }
+        // Every answer to each essay question in finished attempts, decided or not, so each
+        // question's icon can show how far through it the queue is.
+        $questiontotals = [];
+        $totalrecords = $DB->get_records_sql(
+            "SELECT qat.slot, COUNT(1) AS answers
+               FROM {quiz_attempts} qza
+               JOIN {question_attempts} qat ON qat.questionusageid = qza.uniqueid
+               JOIN {question} q ON q.id = qat.questionid
+              WHERE qza.quiz = :quizid AND qza.state = 'finished' AND q.qtype = 'essay'
+           GROUP BY qat.slot",
+            ['quizid' => $quiz->id]
+        );
+        foreach ($totalrecords as $t) {
+            $questiontotals[(int)$t->slot] = (int)$t->answers;
+        }
         $this->queuemeta = [
+            'totals' => $questiontotals,
+            'order' => $order,
+            'needsuggestion' => $needsuggestion,
             'groupby' => $groupby,
             'openall' => $openall,
             'counts' => $questioncounts,
@@ -1496,6 +1527,21 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
         $this->render_quiet_state_notices($context);
 
         $this->render_queue_paging_summary($pageurl, $search, $page, $perpage, $perpageoptions, $total);
+
+        // The suggestions waiting on this page, for the marking screen to show again, and every
+        // answer in this view still without one, for Grade all. JSON_HEX_TAG keeps a learner's
+        // "</script>" from closing the tag early.
+        $pagesuggestions = [];
+        foreach ($rows as $r) {
+            if (isset($pendingsuggestions[$r['rowid']])) {
+                $pagesuggestions[$r['rowid']] = $pendingsuggestions[$r['rowid']];
+            }
+        }
+        $jsonflags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT;
+        echo '<script type="application/json" id="aigrader-pending-data">'
+            . json_encode((object)$pagesuggestions, $jsonflags) . '</script>';
+        echo '<script type="application/json" id="aigrader-needsuggestion-data">'
+            . json_encode($needsuggestion, $jsonflags) . '</script>';
         if ($total === 0) {
             echo html_writer::div(
                 s(get_string('search_nomatch', 'quiz_aigrader', $search)) . ' '
@@ -1513,7 +1559,8 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
             'role' => 'group',
             'aria-label' => get_string('queue_region', 'quiz_aigrader'),
         ]);
-        echo '<table class="aigrader-queue">';
+        // How many answers this view holds, so the page can tell when the last one is approved.
+        echo '<table class="aigrader-queue" data-shown="' . (int)($this->queuemeta['shown'] ?? 0) . '">';
         echo '<thead><tr>';
         // The plugin's own visually hidden class. Bootstrap's sr-only is deprecated from
         // Moodle 5.1 and Moodle's accesshide from 6.0 (Behat reports both as deprecated
@@ -1924,30 +1971,42 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
             foreach ($meta['counts'] as $c) {
                 $label = get_string('question_n', 'quiz_aigrader', $c['number']);
                 $active = (int)$meta['qslot'] === (int)$c['slot'];
-                if ($c['left'] === 0) {
-                    // Nothing left to mark on this question: a statement, not a link.
-                    echo html_writer::span(
-                        '<i class="fa-solid fa-circle-check ag-icon-sm" aria-hidden="true"></i> ' . s($label)
-                            . ' <span class="mds-badge mds-badge--pill mds-badge--success">'
-                            . get_string('qchip_allmarked', 'quiz_aigrader') . '</span>',
-                        'aigrader-qchip aigrader-qchip-done'
+                // How far through the question the queue is: answers decided out of all of them.
+                $total = max((int)($meta['totals'][(int)$c['slot']] ?? 0), (int)$c['left']);
+                $done = $total - (int)$c['left'];
+                $percent = $total > 0 ? (int)round($done * 100 / $total) : 100;
+                $isdone = (int)$c['left'] === 0;
+                $ring = html_writer::span(
+                    $isdone
+                        ? '<i class="fa-solid fa-check" aria-hidden="true"></i>'
+                        : html_writer::span('Q' . (int)$c['number'], 'aigrader-qchip-num'),
+                    'aigrader-qchip-ring',
+                    ['style' => '--aigrader-qchip-p: ' . $percent . '%']
+                );
+                $text = html_writer::span(s($label), 'aigrader-qchip-title')
+                    . html_writer::span(
+                        $isdone
+                            ? get_string('qchip_allmarked', 'quiz_aigrader')
+                            : get_string('qchip_left', 'quiz_aigrader', $c['left']),
+                        'aigrader-qchip-left'
                     );
+                $attrs = [
+                    'class' => 'aigrader-qchip' . ($active ? ' is-active' : '') . ($isdone ? ' aigrader-qchip-done' : ''),
+                    'data-slot' => $c['slot'],
+                    'data-left' => $c['left'],
+                    'data-total' => $total,
+                    'title' => get_string('qchip_progress', 'quiz_aigrader', (object)['done' => $done, 'total' => $total]),
+                ];
+                if ($isdone) {
+                    // Nothing left to mark on this question: a statement, not a link.
+                    echo html_writer::span($ring . html_writer::span($text, 'aigrader-qchip-text'), '', $attrs);
                     continue;
                 }
                 $target = $active
                     ? new moodle_url($url, ['qslot' => 0])
                     : new moodle_url($url, ['qslot' => $c['slot']]);
-                echo html_writer::link(
-                    $target,
-                    s($label) . ' <span class="mds-badge mds-badge--pill mds-badge--secondary">'
-                        . get_string('qchip_left', 'quiz_aigrader', $c['left']) . '</span>',
-                    [
-                        'class' => 'aigrader-qchip' . ($active ? ' is-active' : ''),
-                        'aria-current' => $active ? 'true' : 'false',
-                        'data-slot' => $c['slot'],
-                        'data-left' => $c['left'],
-                    ]
-                );
+                $attrs['aria-current'] = $active ? 'true' : 'false';
+                echo html_writer::link($target, $ring . html_writer::span($text, 'aigrader-qchip-text'), $attrs);
             }
             echo html_writer::end_tag('nav');
         }
@@ -2019,6 +2078,35 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
                 ]
             );
         }
+        // Inside each group: by name, or from the highest suggested mark down, so like answers
+        // sit together and an odd mark stands out.
+        if ($total > 1) {
+            $orderurl = new moodle_url($pageurl);
+            $orderurl->remove_params('order');
+            $orderselect = new single_select(
+                $orderurl,
+                'order',
+                [
+                    \quiz_aigrader\local\queue::ORDER_NAME => get_string('order_name', 'quiz_aigrader'),
+                    \quiz_aigrader\local\queue::ORDER_MARK => get_string('order_mark', 'quiz_aigrader'),
+                ],
+                $this->queuemeta['order'] ?? \quiz_aigrader\local\queue::ORDER_NAME,
+                null,
+                'aigrader-order'
+            );
+            $orderselect->set_label(get_string('order_label', 'quiz_aigrader'));
+            $orderselect->class = 'aigrader-order';
+            echo $OUTPUT->render($orderselect);
+        }
+
+        // Keyboard shortcuts, listed on request.
+        if ($total > 0) {
+            echo html_writer::link('#', '<i class="fa-regular fa-keyboard ag-icon-sm" aria-hidden="true"></i> '
+                . get_string('shortcuts', 'quiz_aigrader'), [
+                    'class' => 'aigrader-shortcuts-toggle',
+                    'aria-controls' => 'aigrader-shortcuts',
+                ]);
+        }
         $options = [];
         foreach ($perpageoptions as $n) {
             $options[$n] = $n;
@@ -2037,6 +2125,17 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
         $select->class = 'aigrader-perpage';
         echo $OUTPUT->render($select);
         echo html_writer::end_div();
+        $keys = '';
+        foreach (['j' => 'J', 'k' => 'K', 'o' => 'O', 'g' => 'G', 'e' => 'E', 'a' => 'A'] as $id => $key) {
+            $keys .= html_writer::tag('li', html_writer::tag('kbd', $key) . ' ' . get_string('shortcut_' . $id, 'quiz_aigrader'));
+        }
+        echo html_writer::div(
+            html_writer::tag('strong', get_string('shortcuts', 'quiz_aigrader'))
+                . html_writer::tag('ul', $keys)
+                . html_writer::span(get_string('shortcuts_hint', 'quiz_aigrader'), 'aigrader-shortcuts-hint'),
+            'aigrader-shortcuts',
+            ['id' => 'aigrader-shortcuts', 'hidden' => 'hidden']
+        );
         echo $OUTPUT->paging_bar($total, $page, $perpage, $pageurl);
     }
 
@@ -2594,8 +2693,13 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
             }
             $stringsattr = ' data-strings="' . s(json_encode($editorstrings, JSON_UNESCAPED_UNICODE)) . '"';
         }
+        // It opens by itself when something needs attention, until the grader folds it away;
+        // folded, it stays folded until what needs attention changes.
+        $fingerprint = md5($summary);
+        $folded = get_user_preferences('quiz_aigrader_critcheck_folded', '') === $fingerprint;
         echo '<details class="aigrader-critcheck' . ($issues ? ' aigrader-critcheck-has-issues' : '') . '"'
-            . ' id="aigrader-critcheck"' . $stringsattr . ($issues ? ' open' : '') . '>';
+            . ' id="aigrader-critcheck" data-fingerprint="' . $fingerprint . '"' . $stringsattr
+            . ($issues && !$folded ? ' open' : '') . '>';
         echo '<summary class="aigrader-critcheck-summary">'
             . '<span class="aigrader-critcheck-title">' . get_string('criteriacheck_heading', 'quiz_aigrader') . '</span>'
             . // A whole sentence is not a badge: MDS badges hold a short status, and this

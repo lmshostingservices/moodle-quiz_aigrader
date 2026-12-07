@@ -48,6 +48,9 @@ final class cleanup_test extends \advanced_testcase {
             'graderid' => $graderid, 'qubaid' => $qubaid, 'slot' => 1, 'timegraded' => $now]);
         $DB->insert_record('quiz_aigrader_criteria', (object)['quizid' => $quizid, 'questionid' => 1, 'criteria' => '[]',
             'maxmark' => 4, 'confirmedby' => $graderid, 'timeconfirmed' => $now]);
+        $DB->insert_record('quiz_aigrader_pending', (object)['quizid' => $quizid, 'qubaid' => $qubaid, 'slot' => 1,
+            'questionattemptid' => 1, 'userid' => $userid, 'graderid' => $graderid, 'suggestedmark' => 75,
+            'response' => '{}', 'timecreated' => $now]);
     }
 
     /**
@@ -99,6 +102,8 @@ final class cleanup_test extends \advanced_testcase {
         $this->assertNull($decision->acknowledgement);
         $this->assertSame(0, $DB->count_records('quiz_aigrader_grading_logs', ['graderid' => $grader->id]));
         $this->assertSame(0, $DB->count_records('quiz_aigrader_criteria', ['confirmedby' => $grader->id]));
+        // A suggestion waiting for that grader's decision goes with them.
+        $this->assertSame(0, $DB->count_records('quiz_aigrader_pending', ['graderid' => $grader->id]));
 
         delete_user($learner);
         $this->assertSame(0, $DB->count_records('quiz_aigrader_decisions', ['userid' => $learner->id]));

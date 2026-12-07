@@ -1,5 +1,39 @@
 # Changelog
 
+## 5.5.0 - 2026-12-07
+
+Built to make marking quicker and calmer for teachers.
+
+### Added
+- **Suggestions are kept until you approve them.** An AI suggestion used to live only on the page
+  that asked for it: reloading, moving to another page or coming back the next day lost it, and
+  seeing it again cost another credit. Suggestions are now saved and shown again wherever the
+  answer appears, at no further cost, until the answer is approved.
+- **Grade all essays works through the whole queue,** every page, not just the 50 answers on
+  screen. Answers on other pages get their suggestions saved and waiting for you there.
+- **Question progress icons.** Grouped by question, each question has a numbered icon (Q1, Q2...)
+  with a ring that fills green as its answers are marked; when every answer is marked the icon
+  turns green with a tick.
+- **All marked.** When the last answer in the queue is approved, the page says so, with how many
+  you approved and a link back to the quiz.
+- **Keyboard shortcuts:** J and K for the next and previous answer, O to open or close it, G for
+  an AI suggestion, E to edit the feedback, A to approve. Press ? to list them.
+- **Saved comments.** While editing feedback, insert a comment you use often, save the selected
+  text (or the whole feedback) as a new one, or remove one. Each teacher has their own list.
+- **Order answers by suggested mark,** highest first, inside each question or learner, so similar
+  answers sit together and an odd mark stands out when moderating.
+
+### Changed
+- **One mark format.** The card used to show "Suggested grade 70 / 100" beside "7 / 10" in the row;
+  every place now shows the mark on the question's own scale, and the Grade column adds the result
+  word (such as Satisfactory) when there is one.
+- **The Marking criteria check folds away.** It still opens by itself when something needs
+  attention; fold it and it stays folded until what it reports changes.
+
+### Upgrade
+- Two new tables (kept suggestions, saved comments). Both are covered by the privacy provider and
+  removed with their quiz, attempt or user. Nothing to do after upgrading.
+
 ## 5.4.1 - 2026-12-07
 
 ### Fixed
