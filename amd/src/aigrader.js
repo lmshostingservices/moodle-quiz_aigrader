@@ -1926,19 +1926,43 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification', 'core/log'],
     }
 
     /**
-     * Fill the bar at the foot of the screen for the open answer, or hide it when none is open.
+     * Hide the bar and release the space it kept clear.
      *
      * @return {void}
      */
-    function updateStickyBar() {
-        const $bar = $('#aigrader-stickybar');
-        const $card = currentId ? $(`.aigrader-card[data-rowid="${currentId}"]`) : $();
-        if (!$bar.length || !$card.length) {
-            $bar.prop('hidden', true);
-            $('body').removeClass('aigrader-has-stickybar');
-            document.documentElement.style.scrollPaddingBottom = '';
-            return;
+    function hideStickyBar() {
+        $('#aigrader-stickybar').prop('hidden', true);
+        $('body').removeClass('aigrader-has-stickybar');
+        document.documentElement.style.scrollPaddingBottom = '';
+    }
+
+    /**
+     * Whether the open answer's own next step (AI grade, or Approve once graded) is on screen.
+     *
+     * While it is, the bar steps aside: it would only repeat that button, and must never sit on
+     * top of it.
+     *
+     * @param {jQuery} $card The open answer.
+     * @param {Boolean} graded Whether it has a suggestion waiting.
+     * @return {Boolean}
+     */
+    function ownStepOnScreen($card, graded) {
+        const own = $card.find(graded ? '.aigrader-approve-btn' : '.aigrader-grade-btn').filter(':visible').get(0);
+        if (!own) {
+            return false;
         }
+        const r = own.getBoundingClientRect();
+        return r.bottom > 0 && r.top < window.innerHeight;
+    }
+
+    /**
+     * Write who, which question and where in the queue into the bar.
+     *
+     * @param {jQuery} $bar The bar.
+     * @param {jQuery} $card The open answer.
+     * @return {void}
+     */
+    function fillStickyBarText($bar, $card) {
         const name = $card.attr('data-name') || '';
         const initials = name.split(/\s+/).filter(Boolean).map(w => w.charAt(0)).slice(0, 2).join('').toUpperCase();
         const $cards = visibleCards();
@@ -1951,34 +1975,55 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification', 'core/log'],
         $bar.find('.aigrader-stickybar-position').text(strings.stickybar_position
             .replace('{$a->current}', $cards.index($card) + 1)
             .replace('{$a->total}', $cards.length));
-        const graded = $card.find('.aigrader-status-graded').length > 0;
-        const approved = $card.hasClass('aigrader-row-approved');
-        // While the answer's own next step (AI grade, or Approve once graded) is on screen, the bar
-        // steps aside: it would only repeat that button, and must never sit on top of it.
-        const own = $card.find(graded ? '.aigrader-approve-btn' : '.aigrader-grade-btn').filter(':visible').get(0);
-        if (own && !approved) {
-            const r = own.getBoundingClientRect();
-            if (r.bottom > 0 && r.top < window.innerHeight) {
-                $bar.prop('hidden', true);
-                $('body').removeClass('aigrader-has-stickybar');
-                document.documentElement.style.scrollPaddingBottom = '';
-                return;
-            }
-        }
+    }
+
+    /**
+     * Set the bar's mark and buttons for the state the open answer is in.
+     *
+     * @param {jQuery} $bar The bar.
+     * @param {jQuery} $card The open answer.
+     * @param {Boolean} graded Whether it has a suggestion waiting.
+     * @param {Boolean} approved Whether it has been approved.
+     * @return {void}
+     */
+    function fillStickyBarState($bar, $card, graded, approved) {
+        const suggested = $card.attr('data-suggested') || '';
         const $pill = $bar.find('.aigrader-stickybar-suggested');
-        if (graded || approved) {
-            $pill.prop('hidden', false).text(approved ? strings.status_approved
-                : strings.suggested_grade.replace('{$a->mark} / {$a->maxmark}', $card.attr('data-suggested') || '')
-                    .replace('{$a->mark}/{$a->maxmark}', $card.attr('data-suggested') || ''));
-        } else {
-            $pill.prop('hidden', true);
+        $pill.prop('hidden', !(graded || approved));
+        if (approved) {
+            $pill.text(strings.status_approved);
+        } else if (graded) {
+            $pill.text(strings.suggested_grade.replace('{$a->mark} / {$a->maxmark}', suggested)
+                .replace('{$a->mark}/{$a->maxmark}', suggested));
         }
+        const ready = graded || approved;
         $bar.find('.aigrader-stickybar-edit').prop('disabled', !graded);
         $bar.find('.aigrader-stickybar-primary-label')
-            .text(graded || approved ? strings.stickybar_approvenext : strings.stickybar_gradefirst);
+            .text(ready ? strings.stickybar_approvenext : strings.stickybar_gradefirst);
         $bar.find('.aigrader-stickybar-approve').prop('disabled', approved)
-            .find('i').attr('class', (graded || approved ? 'fa-solid fa-thumbs-up' : 'fa-solid fa-wand-magic-sparkles')
-                + ' ag-icon-sm');
+            .find('i').attr('class', (ready ? 'fa-solid fa-thumbs-up' : 'fa-solid fa-wand-magic-sparkles') + ' ag-icon-sm');
+    }
+
+    /**
+     * Fill the bar at the foot of the screen for the open answer, or hide it when none is open.
+     *
+     * @return {void}
+     */
+    function updateStickyBar() {
+        const $bar = $('#aigrader-stickybar');
+        const $card = currentId ? $(`.aigrader-card[data-rowid="${currentId}"]`) : $();
+        if (!$bar.length || !$card.length) {
+            hideStickyBar();
+            return;
+        }
+        const graded = $card.find('.aigrader-status-graded').length > 0;
+        const approved = $card.hasClass('aigrader-row-approved');
+        if (!approved && ownStepOnScreen($card, graded)) {
+            hideStickyBar();
+            return;
+        }
+        fillStickyBarText($bar, $card);
+        fillStickyBarState($bar, $card, graded, approved);
         $bar.prop('hidden', false);
         $('body').addClass('aigrader-has-stickybar');
         // Anything scrolled into view (a focused control, a click) stops above the bar, never under it.
