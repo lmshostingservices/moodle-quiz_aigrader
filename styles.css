@@ -6237,3 +6237,25 @@
         display: none;
     }
 }
+
+/* ==========================================================================
+   Plugin settings page on Moodle 4.x
+   Moodle 4.x wraps every admin dropdown in <div class="form-select defaultsnext">
+   (Moodle 5.0 renamed the wrapper). A theme carrying Bootstrap 5 styles .form-select
+   as a select box, so the wrapper was drawn as a second, empty box beside the real
+   one. Strip the box from the wrapper only; the <select> inside keeps its own.
+   ========================================================================== */
+#page-admin-setting-quiz_aigrader .form-setting div.form-select {
+    display: inline-block;
+    width: auto;
+    max-width: 100%;
+    height: auto;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    vertical-align: middle;
+    margin-inline-end: 8px;
+}

@@ -1,5 +1,15 @@
 # Changelog
 
+## 5.4.1 - 2026-12-07
+
+### Fixed
+- **Settings page on Moodle 4.x:** each dropdown on the plugin's settings page was drawn inside a second,
+  empty box when the site's theme uses Bootstrap 5 styles (Moodle 4.x wraps admin dropdowns in a
+  `form-select` container that those themes style as a dropdown). The extra box is gone and the
+  "Default:" text has room. Only the plugin's own settings page is touched.
+
+Nothing to do after upgrading. No database changes.
+
 ## 5.4.0 - 2026-12-07
 
 Version: `2026120701`. Working through the queue. No database changes; marking, marks, the
