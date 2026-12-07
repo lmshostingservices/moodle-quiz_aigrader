@@ -1,5 +1,18 @@
 # Changelog
 
+## 5.3.1 - 2026-12-07
+
+Version: `2026120700`. One selector. No database changes, no behaviour changes.
+
+### Fixed
+
+- **The student search box sat 10px below the buttons beside it again.** 5.1.8 collapsed the
+  label row of an input whose label is only there for screen readers, so a hidden label stops
+  reserving 16px of height. That rule names the classes that count as hidden, and 5.3.0 renamed
+  the plugin's own screen-reader class to `aigrader-sr-only`, which was not among them. The row
+  came back and the field dropped below the controls it shares a row with. The class is now in
+  the list, so every input whose label uses it collapses as intended.
+
 ## 5.3.0 - 2026-12-04
 
 Version: `2026120400`. Built on 5.1.8: everything in 5.1.1 to 5.1.8 is included, along with the

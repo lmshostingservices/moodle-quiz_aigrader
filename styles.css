@@ -5730,7 +5730,7 @@
  * The label stays exactly where it is - still in the DOM, still referenced by `for`, still read
  * out. Only the row collapses, and only when every child in it is hidden from sight.
  */
-.aigrader-container .mds-input .mds-input-label-row:not(:has(> :not(.accesshide, .sr-only, .visually-hidden))) {
+.aigrader-container .mds-input .mds-input-label-row:not(:has(> :not(.accesshide, .aigrader-sr-only, .sr-only, .visually-hidden))) {
     display: none;
 }
 
