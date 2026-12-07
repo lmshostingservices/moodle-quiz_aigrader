@@ -1869,7 +1869,7 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification', 'core/log'],
      *
      * @return {void}
      */
-    function approveAllGraded() {
+    async function approveAllGraded() {
         const ids = $('.aigrader-card:not(.aigrader-search-hidden)').filter(function() {
             return $(this).find('.aigrader-status-graded').length > 0;
         }).map(function() {
@@ -1878,49 +1878,42 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification', 'core/log'],
         if (!ids.length) {
             return;
         }
-        Notification.saveCancelPromise(
-            strings.approve_all_title,
-            strings.approve_all_confirm.replace('{$a}', ids.length),
-            strings.approve_all
-        ).then(() => {
-            let approved = 0;
-            let left = 0;
-            const next = (i) => {
-                if (i >= ids.length) {
-                    showLoading(false);
-                    showAlert('success', strings.success, left
-                        ? strings.approve_all_done.replace('{$a->approved}', approved).replace('{$a->left}', left)
-                        : strings.approve_all_doneall.replace('{$a}', approved));
-                    return;
-                }
-                const id = ids[i];
-                const $btn = $(`.aigrader-approve-btn[data-id="${id}"]`);
-                showLoading(true, `${strings.saving} ${i + 1}/${ids.length}`);
-                if (!$btn.length || $btn.prop('disabled')) {
-                    left++;
-                    next(i + 1);
-                    return;
-                }
-                approveGrade($btn.data('qubaid'), $btn.data('slot'), id)
-                    .then(resp => {
-                        if (resp && resp.ok) {
-                            approved++;
-                        } else {
-                            left++;
-                        }
-                        next(i + 1);
-                        return resp;
-                    })
-                    .catch(() => {
-                        left++;
-                        next(i + 1);
-                    });
-            };
-            next(0);
-            return true;
-        }).catch(() => {
+        try {
+            await Notification.saveCancelPromise(
+                strings.approve_all_title,
+                strings.approve_all_confirm.replace('{$a}', ids.length),
+                strings.approve_all
+            );
+        } catch (e) {
             // Cancelled: nothing to do.
-        });
+            return;
+        }
+        let approved = 0;
+        let left = 0;
+        for (let i = 0; i < ids.length; i++) {
+            const id = ids[i];
+            const $btn = $(`.aigrader-approve-btn[data-id="${id}"]`);
+            showLoading(true, `${strings.saving} ${i + 1}/${ids.length}`);
+            if (!$btn.length || $btn.prop('disabled')) {
+                left++;
+                continue;
+            }
+            let resp = null;
+            try {
+                resp = await approveGrade($btn.data('qubaid'), $btn.data('slot'), id);
+            } catch (e) {
+                resp = null;
+            }
+            if (resp && resp.ok) {
+                approved++;
+            } else {
+                left++;
+            }
+        }
+        showLoading(false);
+        showAlert('success', strings.success, left
+            ? strings.approve_all_done.replace('{$a->approved}', approved).replace('{$a->left}', left)
+            : strings.approve_all_doneall.replace('{$a}', approved));
     }
 
     /**
@@ -1943,6 +1936,7 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification', 'core/log'],
         if (!$bar.length || !$card.length) {
             $bar.prop('hidden', true);
             $('body').removeClass('aigrader-has-stickybar');
+            document.documentElement.style.scrollPaddingBottom = '';
             return;
         }
         const name = $card.attr('data-name') || '';
@@ -1975,6 +1969,8 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification', 'core/log'],
                 + ' ag-icon-sm');
         $bar.prop('hidden', false);
         $('body').addClass('aigrader-has-stickybar');
+        // Anything scrolled into view (a focused control, a click) stops above the bar, never under it.
+        document.documentElement.style.scrollPaddingBottom = ($bar.outerHeight() + 16) + 'px';
     }
 
     /**

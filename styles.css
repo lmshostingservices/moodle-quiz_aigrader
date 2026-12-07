@@ -6223,3 +6223,17 @@
 .aigrader-container .aigrader-stickybar-actions {
     margin-left: auto;
 }
+
+/* On a narrower screen the bar keeps to one line: the question title goes, the rest stays. */
+@media (max-width: 1499.98px) {
+    .aigrader-container .aigrader-stickybar {
+        flex-wrap: nowrap;
+        gap: 12px;
+        padding: 8px 12px;
+    }
+
+    .aigrader-container .aigrader-stickybar-question,
+    .aigrader-container .aigrader-stickybar-position {
+        display: none;
+    }
+}
