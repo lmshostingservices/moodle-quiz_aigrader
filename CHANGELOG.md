@@ -1,5 +1,36 @@
 # Changelog
 
+## 5.4.0 - 2026-12-07
+
+Version: `2026120701`. Working through the queue. No database changes; marking, marks, the
+gradebook and every setting behave exactly as in 5.3.1.
+
+### Added
+
+- **Group by student or question.** A choice at the start of the toolbar. By student keeps each
+  learner's answers together; by question puts every answer to question 1 first, then question 2,
+  so one marking guide stays in mind for a whole run. The choice is remembered for each grader.
+- **A row of questions.** Grouped by question, a chip for each essay question says how many
+  answers to it are left, or that it is all marked. Choosing a chip shows only that question;
+  choosing it again shows them all.
+- **A Decision column.** Each row can be graded, and its suggestion approved, without opening the
+  card: AI grade, then the suggested mark beside Approve, then Approved. An answer still inside the
+  minimum review time, or one that needs a written reason, opens its card instead of being approved.
+- **Approve all graded.** Approves every graded answer the queue shows, one after another, after
+  one confirmation, with the mark and feedback on each card. Answers that need a reason or more
+  review time are left for the grader and counted in the message at the end.
+- **A bar that follows the open answer.** At the foot of the screen: whose answer it is, which
+  question of how many, the suggested mark, where it sits in the queue, and Edit feedback, Skip and
+  **Approve and next**, which saves this answer and opens the next one not yet approved.
+- **One learner, said in words.** Searching a name that leaves one person's answers shows
+  "Showing 4 of 32 answers for Grace Ellis", with Clear filter.
+
+### Changed
+
+- An approved answer stays in the queue, marked Approved, until the page is next opened, so the
+  grader keeps their place. It used to fade out of the list.
+- The toolbar has room between it and the date filter below it.
+
 ## 5.3.1 - 2026-12-07
 
 Version: `2026120700`. One selector. No database changes, no behaviour changes.

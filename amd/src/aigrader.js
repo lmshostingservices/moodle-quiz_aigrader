@@ -1389,6 +1389,7 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification', 'core/log'],
         $btn.prop('disabled', true)
             .html(`<span class="aigrader-spinner"></span> ${strings.grading}`);
         setRowStatus(id, 'grading');
+        renderDecision(id, 'grading');
 
         $.post(config.ajaxurl, {
             action: 'suggest',
@@ -1418,6 +1419,7 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification', 'core/log'],
                         || resp.error_code === 'AI_PAUSED')
                         ? 'manual' : 'pending'
                 );
+                renderDecision(id, 'pending');
                 if (callback) {
                     // Grading the whole queue: stay quiet and move to the next response,
                     // rather than stacking one alert per failure on top of the grader. The
@@ -1562,6 +1564,10 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification', 'core/log'],
             // One path fills the textarea and the preview, so they cannot disagree.
             refreshFeedbackForCard(id);
             setRowStatus(id, 'graded');
+            // The row's own Decision cell: the suggested mark on the question's own scale, and Approve.
+            $(`.aigrader-card[data-rowid="${id}"]`)
+                .attr('data-suggested', formatMark(suggestedMark) + ' / ' + formatMark(maxMark));
+            renderDecision(id, 'graded');
             // Grading one response opens its card. Grade all leaves the queue closed, so
             // the assessor sees each row turn to Graded instead of the page filling with
             // every card at once.
@@ -1602,6 +1608,7 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification', 'core/log'],
             log('GRADE ajax failure:', xhr.responseText);
             $btn.prop('disabled', false).text(strings.ai_grade);
             setRowStatus(id, 'pending');
+            renderDecision(id, 'pending');
             if (callback) {
                 callback({ok: false, 'error_code': 'CONNECTION', message: strings.error_connection});
             } else {
@@ -1760,6 +1767,214 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification', 'core/log'],
         $(`.aigrader-expand-btn[data-rowid="${id}"]`)
             .attr('aria-expanded', expanded ? 'true' : 'false')
             .toggleClass('is-open', expanded);
+        if (expanded) {
+            currentId = id;
+        } else if (currentId === id) {
+            const $open = $('.aigrader-qdetail:not([hidden])').last();
+            currentId = $open.length ? String($open.attr('id')).replace(/^detail-/, '') : null;
+        }
+        updateStickyBar();
+    }
+
+    /** @var {String|null} The answer the bar at the foot of the screen is about. */
+    let currentId = null;
+
+    /**
+     * Show a row's decision in its Decision cell, without opening the card.
+     *
+     * Waiting: an AI grade button. Graded: the suggested mark and Approve. Approved: a badge.
+     *
+     * @param {String} id The row identifier, qubaid-slot.
+     * @param {String} state One of pending, grading, graded or approved.
+     * @return {void}
+     */
+    function renderDecision(id, state) {
+        const $cell = $('#decision-' + id);
+        const $card = $(`.aigrader-card[data-rowid="${id}"]`);
+        if (!$cell.length) {
+            return;
+        }
+        const name = escapeHtml($card.attr('data-name') || '');
+        if (state === 'graded') {
+            $cell.html(
+                `<span class="${BADGE_PILL_SUBTLE} aigrader-decision-mark">`
+                + `${escapeHtml($card.attr('data-suggested') || '')}</span>`
+                + `<button type="button" class="${BTN_SM_PRIMARY} aigrader-decision-approve" data-id="${id}">`
+                + `<i class="fa-solid fa-thumbs-up ag-icon-sm" aria-hidden="true"></i> `
+                + `${escapeHtml(strings.decision_approve)}`
+                + `<span class="aigrader-sr-only"> ${name}</span></button>`
+            );
+        } else if (state === 'approved') {
+            $cell.html(
+                `<span class="${BADGE_PILL} mds-badge--success aigrader-decision-approved">`
+                + `<i class="fa-solid fa-check ag-icon-sm" aria-hidden="true"></i> `
+                + `${escapeHtml(strings.status_approved)}</span>`
+            );
+        } else {
+            const busy = state === 'grading';
+            $cell.html(
+                `<button type="button" class="${BTN_SM_OUTLINE} aigrader-decision-grade" data-id="${id}"`
+                + `${busy ? ' disabled' : ''}>`
+                + (busy ? '<span class="aigrader-spinner"></span> '
+                    : '<i class="fa-solid fa-wand-magic-sparkles ag-icon-sm" aria-hidden="true"></i> ')
+                + `${escapeHtml(busy ? strings.grading : strings.ai_grade)}`
+                + `<span class="aigrader-sr-only"> ${name}</span></button>`
+            );
+        }
+        updateApproveAllCount();
+        if (id === currentId) {
+            updateStickyBar();
+        }
+    }
+
+    /**
+     * Count the graded answers still waiting for approval, on the Approve all graded button.
+     *
+     * @return {void}
+     */
+    function updateApproveAllCount() {
+        const n = $('.aigrader-card:not(.aigrader-search-hidden) .aigrader-status-graded').length;
+        $('#aigrader-approveall-count').text(n);
+        $('#aigrader-approveall-btn').prop('disabled', n === 0);
+    }
+
+    /**
+     * Approve every graded answer that is ready, one after another.
+     *
+     * An answer whose Approve is still locked by the minimum review time, or that turns out to
+     * need a written reason, is left for the grader to open: nothing is approved around a rule.
+     *
+     * @return {void}
+     */
+    function approveAllGraded() {
+        const ids = $('.aigrader-card:not(.aigrader-search-hidden)').filter(function() {
+            return $(this).find('.aigrader-status-graded').length > 0;
+        }).map(function() {
+            return String($(this).data('rowid'));
+        }).get();
+        if (!ids.length) {
+            return;
+        }
+        Notification.saveCancelPromise(
+            strings.approve_all_title,
+            strings.approve_all_confirm.replace('{$a}', ids.length),
+            strings.approve_all
+        ).then(() => {
+            let approved = 0;
+            let left = 0;
+            const next = (i) => {
+                if (i >= ids.length) {
+                    showLoading(false);
+                    showAlert('success', strings.success, left
+                        ? strings.approve_all_done.replace('{$a->approved}', approved).replace('{$a->left}', left)
+                        : strings.approve_all_doneall.replace('{$a}', approved));
+                    return;
+                }
+                const id = ids[i];
+                const $btn = $(`.aigrader-approve-btn[data-id="${id}"]`);
+                showLoading(true, `${strings.saving} ${i + 1}/${ids.length}`);
+                if (!$btn.length || $btn.prop('disabled')) {
+                    left++;
+                    next(i + 1);
+                    return;
+                }
+                approveGrade($btn.data('qubaid'), $btn.data('slot'), id)
+                    .then(resp => {
+                        if (resp && resp.ok) {
+                            approved++;
+                        } else {
+                            left++;
+                        }
+                        next(i + 1);
+                        return resp;
+                    })
+                    .catch(() => {
+                        left++;
+                        next(i + 1);
+                    });
+            };
+            next(0);
+            return true;
+        }).catch(() => {
+            // Cancelled: nothing to do.
+        });
+    }
+
+    /**
+     * The answers the bar steps through: every row the search leaves visible.
+     *
+     * @return {jQuery} The visible cards, in queue order.
+     */
+    function visibleCards() {
+        return $('.aigrader-card:not(.aigrader-search-hidden)');
+    }
+
+    /**
+     * Fill the bar at the foot of the screen for the open answer, or hide it when none is open.
+     *
+     * @return {void}
+     */
+    function updateStickyBar() {
+        const $bar = $('#aigrader-stickybar');
+        const $card = currentId ? $(`.aigrader-card[data-rowid="${currentId}"]`) : $();
+        if (!$bar.length || !$card.length) {
+            $bar.prop('hidden', true);
+            $('body').removeClass('aigrader-has-stickybar');
+            return;
+        }
+        const name = $card.attr('data-name') || '';
+        const initials = name.split(/\s+/).filter(Boolean).map(w => w.charAt(0)).slice(0, 2).join('').toUpperCase();
+        const $cards = visibleCards();
+        $bar.find('.aigrader-stickybar-avatar').text(initials);
+        $bar.find('.aigrader-stickybar-name').text(name);
+        $bar.find('.aigrader-stickybar-question').text(strings.stickybar_question
+            .replace('{$a->number}', $card.attr('data-qnum') || '')
+            .replace('{$a->count}', $bar.attr('data-qcount') || '')
+            .replace('{$a->title}', $card.attr('data-qtitle') || ''));
+        $bar.find('.aigrader-stickybar-position').text(strings.stickybar_position
+            .replace('{$a->current}', $cards.index($card) + 1)
+            .replace('{$a->total}', $cards.length));
+        const graded = $card.find('.aigrader-status-graded').length > 0;
+        const approved = $card.hasClass('aigrader-row-approved');
+        const $pill = $bar.find('.aigrader-stickybar-suggested');
+        if (graded || approved) {
+            $pill.prop('hidden', false).text(approved ? strings.status_approved
+                : strings.suggested_grade.replace('{$a->mark} / {$a->maxmark}', $card.attr('data-suggested') || '')
+                    .replace('{$a->mark}/{$a->maxmark}', $card.attr('data-suggested') || ''));
+        } else {
+            $pill.prop('hidden', true);
+        }
+        $bar.find('.aigrader-stickybar-edit').prop('disabled', !graded);
+        $bar.find('.aigrader-stickybar-primary-label')
+            .text(graded || approved ? strings.stickybar_approvenext : strings.stickybar_gradefirst);
+        $bar.find('.aigrader-stickybar-approve').prop('disabled', approved)
+            .find('i').attr('class', (graded || approved ? 'fa-solid fa-thumbs-up' : 'fa-solid fa-wand-magic-sparkles')
+                + ' ag-icon-sm');
+        $bar.prop('hidden', false);
+        $('body').addClass('aigrader-has-stickybar');
+    }
+
+    /**
+     * Close the open answer and open the next one that is not yet approved.
+     *
+     * @return {void}
+     */
+    function goToNextAnswer() {
+        const $cards = visibleCards();
+        const from = currentId ? $cards.index($(`.aigrader-card[data-rowid="${currentId}"]`)) : -1;
+        const $next = $cards.slice(from + 1).not('.aigrader-row-approved').first();
+        if (currentId) {
+            setRowExpanded(currentId, false);
+        }
+        if (!$next.length) {
+            currentId = null;
+            updateStickyBar();
+            return;
+        }
+        const id = String($next.data('rowid'));
+        setRowExpanded(id, true);
+        const top = $next.offset().top - 90;
+        window.scrollTo({top: top, behavior: 'smooth'});
     }
 
     /**
@@ -1815,7 +2030,7 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification', 'core/log'],
         const mark = parseFloat($select.val());
         if (!isFinite(mark)) {
             showAlert('error', strings.error, strings.error_nomarkselected);
-            return;
+            return $.Deferred().resolve({ok: false}).promise();
         }
         const feedbackRaw = $('#feedback-edit-' + id).val();
         // The criteria breakdown is saved with the feedback so the learner sees it on the
@@ -1846,7 +2061,7 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification', 'core/log'],
             acknowledgement: $(`#aigrader-ack-${id} textarea`).val() || ''
         };
 
-        Ajax.call([{methodname: 'quiz_aigrader_approve_mark', args: args}])[0]
+        return Ajax.call([{methodname: 'quiz_aigrader_approve_mark', args: args}])[0]
         .done(resp => {
             log('APPROVE response:', resp);
 
@@ -1913,10 +2128,16 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification', 'core/log'],
 
             showAlert('success', strings.success, strings.grade_saved);
 
-            // Hide the card after a brief delay (since we only show ungraded)
+            // The row stays in the queue, marked Approved, so the grader keeps their place and can
+            // see what is done; it leaves the queue the next time the page is opened. Its card
+            // closes after a moment, unless the bar has already moved on to the next answer.
+            renderDecision(id, 'approved');
+            $(`.aigrader-card[data-rowid="${id}"]`).addClass('aigrader-row-approved');
+            updateEssayCount();
             setTimeout(() => {
-                hideGradedCard(id);
-                // After card is removed, lock the next visible approve button
+                if (currentId !== id) {
+                    setRowExpanded(id, false);
+                }
                 lockNextApproveButton();
             }, 1500);
         })
@@ -2052,46 +2273,6 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification', 'core/log'],
     /* ---------------------------------------------------------
      * gradeOneAsync - grade with callback for batch processing
      * --------------------------------------------------------- */
-
-    /**
-     * Remove an approved response's rows from the queue.
-     *
-     * Hide a card after it's been approved (graded)
-     * This removes it from the view since we only show ungraded
-     *
-     * @param {String} id The row identifier, qubaid-slot.
-     * @return {void}
-     */
-    function hideGradedCard(id) {
-        const $card = $(`.aigrader-card[data-rowid="${id}"]`);
-        if ($card.length) {
-            // Fade the rows, not the tbody: animating a tbody's opacity is fine but
-            // fadeOut ends by setting display:block on it, which collapses the table
-            // layout for the frame before it is removed.
-            // The callback fires once per row, so the teardown is guarded to run once.
-            let removed = false;
-            $card.find('tr').fadeTo(400, 0, function() {
-                if (removed) {
-                    return;
-                }
-                removed = true;
-                $card.remove();
-                // Update the essay count after removal
-                updateEssayCount();
-                // Check if no cards left
-                if ($('.aigrader-card').length === 0) {
-                    // Show "all graded" message
-                    $('.aigrader-cards').html(`
-                        <div class="aigrader-empty aigrader-all-graded">
-                            <i class="fa-regular fa-circle-check aigrader-empty-icon" aria-hidden="true"></i>
-                            <h2 class="aigrader-empty-title">${escapeHtml(strings.all_graded)}</h2>
-                            <p class="aigrader-empty-message">${escapeHtml(strings.all_graded_message)}</p>
-                        </div>
-                    `);
-                }
-            });
-        }
-    }
 
     /**
      * Load and render the list of reference documents for this quiz.
@@ -2447,6 +2628,17 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification', 'core/log'],
         'byok_badge_title',
         'byok_badge_value',
         'grading_partial_message',
+        'decision_approve',
+        'approve_all',
+        'approve_all_title',
+        'approve_all_confirm',
+        'approve_all_done',
+        'approve_all_doneall',
+        'stickybar_approvenext',
+        'stickybar_gradefirst',
+        'stickybar_question',
+        'stickybar_position',
+        'ai_grade',
     ];
 
     /**
@@ -2553,6 +2745,80 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification', 'core/log'],
         });
 
         $(document).on('click', '#aigrader-gradeall-btn', gradeAll);
+
+        // The Decision column: grade this one answer without opening it, or approve its suggestion.
+        $(document).on('click', '.aigrader-decision-grade', function() {
+            const id = String($(this).data('id'));
+            const $btn = $(`.aigrader-card[data-rowid="${id}"] .aigrader-grade-btn`);
+            if ($btn.length) {
+                gradeOneAsync($btn.data('qubaid'), $btn.data('slot'), $btn, () => true);
+            }
+        });
+        $(document).on('click', '.aigrader-decision-approve', function() {
+            const id = String($(this).data('id'));
+            const $btn = $(`.aigrader-approve-btn[data-id="${id}"]`);
+            // Still inside the minimum review time: open the answer, where the countdown is.
+            if (!$btn.length || $btn.prop('disabled')) {
+                setRowExpanded(id, true);
+                return;
+            }
+            approveGrade($btn.data('qubaid'), $btn.data('slot'), id).then(resp => {
+                // Needs a written reason: open the card, where the box for it now is.
+                if (resp && !resp.ok && resp.needsacknowledgement) {
+                    setRowExpanded(id, true);
+                }
+                return resp;
+            }).catch(Notification.exception);
+        });
+        $(document).on('click', '#aigrader-approveall-btn', approveAllGraded);
+
+        // Group by: reload the queue in the chosen order. The choice is remembered.
+        $(document).on('change', '#aigrader-groupby', function() {
+            const url = new URL($(this).data('url'), window.location.href);
+            url.searchParams.set('groupby', $(this).val());
+            window.location.href = url.toString();
+        });
+
+        // The bar at the foot of the screen.
+        $(document).on('click', '.aigrader-stickybar-skip', goToNextAnswer);
+        $(document).on('click', '.aigrader-stickybar-edit', function() {
+            if (!currentId) {
+                return;
+            }
+            $(`.aigrader-toggle-edit-btn[data-id="${currentId}"]`).trigger('click');
+            const $ta = $('#feedback-edit-' + currentId);
+            if ($ta.length) {
+                $ta[0].scrollIntoView({block: 'center', behavior: 'smooth'});
+                $ta.trigger('focus');
+            }
+        });
+        $(document).on('click', '.aigrader-stickybar-approve', function() {
+            if (!currentId) {
+                return;
+            }
+            const id = currentId;
+            const $card = $(`.aigrader-card[data-rowid="${id}"]`);
+            if (!$card.find('.aigrader-status-graded').length) {
+                const $g = $card.find('.aigrader-grade-btn');
+                if ($g.length && !$g.prop('disabled')) {
+                    gradeOne($g.data('qubaid'), $g.data('slot'), $g);
+                }
+                return;
+            }
+            const $btn = $(`.aigrader-approve-btn[data-id="${id}"]`);
+            if (!$btn.length || $btn.prop('disabled')) {
+                if ($btn.length) {
+                    $btn[0].scrollIntoView({block: 'center', behavior: 'smooth'});
+                }
+                return;
+            }
+            approveGrade($btn.data('qubaid'), $btn.data('slot'), id).then(resp => {
+                if (resp && resp.ok) {
+                    goToNextAnswer();
+                }
+                return resp;
+            }).catch(Notification.exception);
+        });
 
 
         $(document).on('click', '.aigrader-answer-toggle', function() {
@@ -2960,6 +3226,7 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification', 'core/log'],
                     loadSettings();
                     registerHandlers();
                     updateEssayCount();
+                    updateApproveAllCount();
 
                     return true;
                 })

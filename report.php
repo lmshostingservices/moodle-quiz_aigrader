@@ -41,6 +41,9 @@ if (class_exists('\mod_quiz\local\reports\report_base')) {
  * Main AI Essay Grader quiz report class.
  */
 class quiz_aigrader_report extends quiz_aigrader_report_base {
+    /** @var array What the queue holds, for the toolbar and the question row printed above it. */
+    private $queuemeta = [];
+
     /**
      * Display the AI Essay Grader report.
      *
@@ -177,9 +180,15 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
         $this->render_responsible_use();
         echo html_writer::end_div();
         echo html_writer::end_tag('details');
-        $this->render_action_buttons();
-        $this->render_filter_bar($cm, $groupmode, $datefrom, $dateto);
+        // The queue is built first, so the toolbar and the question row above it can show its
+        // counts; it is printed after them.
+        ob_start();
         $this->render_essay_table($quiz, $cm, $context, $groupid, $forcegroupjoin, $datefrom, $dateto);
+        $queuehtml = ob_get_clean();
+        $this->render_action_buttons();
+        $this->render_queue_navigator();
+        $this->render_filter_bar($cm, $groupmode, $datefrom, $dateto);
+        echo $queuehtml;
         $this->render_footer();
         $this->render_container_end();
         $this->render_loading_overlay();
@@ -991,7 +1000,35 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
      * @return void
      */
     private function render_action_buttons() {
+        global $PAGE;
         echo html_writer::start_div('aigrader-actions ag-flex-center ag-flex-wrap ag-gap-md');
+
+        // How the queue is ordered: a learner at a time, or a question at a time.
+        $meta = $this->queuemeta;
+        $groupby = $meta['groupby']
+            ?? \quiz_aigrader\local\queue::grouping(optional_param('groupby', '', PARAM_ALPHA));
+        $groupurl = new moodle_url($PAGE->url);
+        $groupurl->remove_params('groupby', 'qslot', 'page');
+        echo html_writer::start_div('aigrader-groupby ag-flex-center ag-gap-sm');
+        echo html_writer::tag('label', get_string('groupby', 'quiz_aigrader'), [
+            'for' => 'aigrader-groupby',
+            'class' => 'aigrader-groupby-label',
+        ]);
+        echo html_writer::select(
+            [
+                \quiz_aigrader\local\queue::BY_STUDENT => get_string('groupby_student', 'quiz_aigrader'),
+                \quiz_aigrader\local\queue::BY_QUESTION => get_string('groupby_question', 'quiz_aigrader'),
+            ],
+            'groupby',
+            $groupby,
+            false,
+            [
+                'id' => 'aigrader-groupby',
+                'class' => \quiz_aigrader\local\design::select_class(true) . ' aigrader-groupby-select',
+                'data-url' => $groupurl->out(false),
+            ]
+        );
+        echo html_writer::end_div();
 
         // On the site's own AI there are no credits to refresh.
         if (!\quiz_aigrader\local\byok::enabled()) {
@@ -1021,6 +1058,23 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
                 'type' => 'button',
                 'title' => get_string('grade_all_hint', 'quiz_aigrader'),
                 'class' => 'mds-btn btn btn-primary mds-btn--size-md aigrader-btn aigrader-btn-primary ag-btn-base ag-btn-primary',
+            ]
+        );
+
+        // Approve every answer that has a suggestion and is ready to approve, in one go. The
+        // count is the graded answers still waiting; the button stays disabled until there are any.
+        echo html_writer::tag(
+            'button',
+            '<i class="fa-solid fa-check-double ag-icon-sm" aria-hidden="true"></i> '
+            . get_string('approve_all', 'quiz_aigrader')
+            . ' <span id="aigrader-approveall-count"'
+            . ' class="mds-badge mds-badge--pill mds-badge--secondary aigrader-count-badge">0</span>',
+            [
+                'id' => 'aigrader-approveall-btn',
+                'type' => 'button',
+                'disabled' => 'disabled',
+                'title' => get_string('approve_all_hint', 'quiz_aigrader'),
+                'class' => 'mds-btn btn btn-ghost mds-btn--size-md aigrader-btn aigrader-approveall-btn ag-btn-base',
             ]
         );
 
@@ -1332,10 +1386,23 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
             return;
         }
 
-        // Sort by student name.
-        usort($rows, function ($a, $b) {
-            return strcasecmp($a['fullname'], $b['fullname']);
-        });
+        // A learner at a time, or a question at a time.
+        $groupby = \quiz_aigrader\local\queue::grouping(optional_param('groupby', '', PARAM_ALPHA));
+        $rows = \quiz_aigrader\local\queue::sort($rows, $groupby);
+
+        // How many answers wait on each essay question, before any search narrows the queue,
+        // so the question row always reports the whole queue.
+        $essayslots = $DB->get_fieldset_sql(
+            "SELECT DISTINCT qat.slot
+               FROM {quiz_attempts} qza
+               JOIN {question_attempts} qat ON qat.questionusageid = qza.uniqueid
+               JOIN {question} q ON q.id = qat.questionid
+              WHERE qza.quiz = :quizid AND q.qtype = 'essay'",
+            ['quizid' => $quiz->id]
+        );
+        $questioncounts = \quiz_aigrader\local\queue::question_counts($rows, $essayslots);
+        $queuetotal = count($rows);
+        $questionnumbers = array_column($questioncounts, 'number', 'slot');
 
         // Search across every page, not only the one on screen: name, question and answer.
         $search = trim(optional_param('search', '', PARAM_TEXT));
@@ -1347,6 +1414,23 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
                     || strpos(core_text::strtolower($r['full']), $needle) !== false;
             }));
         }
+
+        // One question only, when the grader chose it from the question row.
+        $qslot = optional_param('qslot', 0, PARAM_INT);
+        $rows = \quiz_aigrader\local\queue::only_question($rows, $qslot);
+
+        $pageurl = new moodle_url(qualified_me());
+        $pageurl->remove_params('page');
+        $this->queuemeta = [
+            'groupby' => $groupby,
+            'counts' => $questioncounts,
+            'qslot' => $qslot,
+            'total' => $queuetotal,
+            'shown' => count($rows),
+            'search' => $search,
+            'learner' => $search !== '' ? \quiz_aigrader\local\queue::one_learner($rows) : null,
+            'url' => $pageurl,
+        ];
 
         // One page of responses at a time. A large cohort sent every response and question
         // at once: 1,000 learners made a 16 MB page that took seconds to arrive and to draw.
@@ -1361,8 +1445,6 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
             $page = 0;
         }
         $rows = array_slice($rows, $page * $perpage, $perpage);
-        $pageurl = new moodle_url(qualified_me());
-        $pageurl->remove_params('page');
 
         // Queue layout: a compact table, one row per response, each expanding in place to
         // the full marking card. The previous layout rendered every response as an open
@@ -1370,7 +1452,7 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
         // way to scan the cohort. The expanded card is unchanged - it is simply behind a
         // row now - so nothing about how an essay is marked has changed.
         $egcolumn = $essayguardavailable;
-        $colcount = $egcolumn ? 6 : 5;
+        $colcount = $egcolumn ? 7 : 6;
 
         // The fields the criteria are read from, once per question rather than once per response.
         if ($criteriaquestions) {
@@ -1433,6 +1515,7 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
         if ($egcolumn) {
             echo '<th scope="col">' . get_string('essayguard_column', 'quiz_aigrader') . '</th>';
         }
+        echo '<th scope="col" class="aigrader-q-decision">' . get_string('decision', 'quiz_aigrader') . '</th>';
         echo '</tr></thead>';
         // No outer tbody: each response opens its own below, so one here would nest.
 
@@ -1458,7 +1541,11 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
                 . ' data-qubaid="' . s($r['qubaid']) . '" data-slot="' . s($r['slot']) . '"'
                 . ' data-studentname="' . s(core_text::strtolower($r['fullname'])) . '"'
                 . ' data-questiontext="' . s(core_text::strtolower($r['questionfull'])) . '"'
-                . ' data-answer="' . s(core_text::strtolower($r['full'])) . '">';
+                . ' data-answer="' . s(core_text::strtolower($r['full'])) . '"'
+                // For the bar that follows the open answer: who, and which question of how many.
+                . ' data-name="' . s($r['fullname']) . '"'
+                . ' data-qnum="' . (int)($questionnumbers[(int)$r['slot']] ?? $r['slot']) . '"'
+                . ' data-qtitle="' . s(core_text::substr(trim($r['questionfull']), 0, 70)) . '">';
 
             // The summary row: one line per response, always visible.
             echo '<tr class="aigrader-qrow">';
@@ -1513,6 +1600,16 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
                 }
                 echo '</td>';
             }
+            // The decision, without opening the card: grade it, or approve the suggestion.
+            echo '<td class="aigrader-q-decision" id="decision-' . s($r['rowid']) . '">';
+            if (empty($r['attachmentonly'])) {
+                echo '<button type="button" class="mds-btn btn btn-outline-secondary mds-btn--size-sm'
+                    . ' aigrader-btn aigrader-decision-grade" data-id="' . s($r['rowid']) . '">'
+                    . '<i class="fa-solid fa-wand-magic-sparkles ag-icon-sm" aria-hidden="true"></i> '
+                    . get_string('ai_grade', 'quiz_aigrader')
+                    . '<span class="aigrader-sr-only"> ' . s($r['fullname']) . '</span></button>';
+            }
+            echo '</td>';
             echo '</tr>';
 
             // The detail row: the marking card, revealed when the assessor expands.
@@ -1673,6 +1770,126 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
         // End cards container.
         echo '</div>';
         echo $OUTPUT->paging_bar($total, $page, $perpage, $pageurl);
+        $this->render_sticky_bar();
+    }
+
+    /**
+     * The bar that follows the open answer at the foot of the screen.
+     *
+     * It says whose answer is open and which question it is, and carries the three things a
+     * grader does next: edit the feedback, skip to the next answer, or approve and move on.
+     * Filled and shown by the grader module whenever an answer is open.
+     *
+     * @return void
+     */
+    private function render_sticky_bar() {
+        echo html_writer::start_div('aigrader-stickybar', [
+            'id' => 'aigrader-stickybar',
+            'hidden' => 'hidden',
+            'role' => 'region',
+            'aria-label' => get_string('stickybar_region', 'quiz_aigrader'),
+            'data-qcount' => count($this->queuemeta['counts'] ?? []),
+        ]);
+        echo html_writer::start_div('aigrader-stickybar-who ag-flex-center ag-gap-sm');
+        echo html_writer::span('', 'aigrader-stickybar-avatar', ['aria-hidden' => 'true']);
+        echo html_writer::start_div('aigrader-stickybar-text');
+        echo html_writer::div('', 'aigrader-stickybar-name');
+        echo html_writer::div('', 'aigrader-stickybar-question');
+        echo html_writer::end_div();
+        echo html_writer::end_div();
+        echo html_writer::span(
+            '',
+            'aigrader-stickybar-suggested mds-badge mds-badge--pill mds-badge--info',
+            ['hidden' => 'hidden']
+        );
+        echo html_writer::span('', 'aigrader-stickybar-position');
+        echo html_writer::start_div('aigrader-stickybar-actions ag-flex-center ag-gap-sm');
+        echo html_writer::tag(
+            'button',
+            '<i class="fa-solid fa-pen ag-icon-sm" aria-hidden="true"></i> ' . get_string('stickybar_edit', 'quiz_aigrader'),
+            ['type' => 'button', 'class' => 'mds-btn btn btn-ghost mds-btn--size-md aigrader-stickybar-edit']
+        );
+        echo html_writer::tag(
+            'button',
+            get_string('stickybar_skip', 'quiz_aigrader')
+                . ' <i class="fa-solid fa-arrow-right ag-icon-sm" aria-hidden="true"></i>',
+            ['type' => 'button', 'class' => 'mds-btn btn btn-secondary mds-btn--size-md aigrader-stickybar-skip']
+        );
+        echo html_writer::tag(
+            'button',
+            '<i class="fa-solid fa-thumbs-up ag-icon-sm" aria-hidden="true"></i> '
+                . html_writer::span(get_string('stickybar_approvenext', 'quiz_aigrader'), 'aigrader-stickybar-primary-label'),
+            ['type' => 'button', 'class' => 'mds-btn btn btn-primary mds-btn--size-md aigrader-stickybar-approve']
+        );
+        echo html_writer::end_div();
+        echo html_writer::end_div();
+    }
+
+    /**
+     * The row under the toolbar: one chip per question when grading a question at a time, and a
+     * plain line saying whose answers are shown when a search has narrowed the queue to one learner.
+     *
+     * @return void
+     */
+    private function render_queue_navigator() {
+        $meta = $this->queuemeta;
+        if (empty($meta)) {
+            return;
+        }
+        $url = $meta['url'];
+
+        if ($meta['groupby'] === \quiz_aigrader\local\queue::BY_QUESTION && count($meta['counts']) > 1) {
+            echo html_writer::start_tag('nav', [
+                'class' => 'aigrader-qchips ag-flex-center ag-flex-wrap ag-gap-sm',
+                'aria-label' => get_string('qchips_label', 'quiz_aigrader'),
+            ]);
+            echo html_writer::span(get_string('qchips_label', 'quiz_aigrader'), 'aigrader-qchips-label');
+            foreach ($meta['counts'] as $c) {
+                $label = get_string('question_n', 'quiz_aigrader', $c['number']);
+                $active = (int)$meta['qslot'] === (int)$c['slot'];
+                if ($c['left'] === 0) {
+                    // Nothing left to mark on this question: a statement, not a link.
+                    echo html_writer::span(
+                        '<i class="fa-solid fa-circle-check ag-icon-sm" aria-hidden="true"></i> ' . s($label)
+                            . ' <span class="mds-badge mds-badge--pill mds-badge--success">'
+                            . get_string('qchip_allmarked', 'quiz_aigrader') . '</span>',
+                        'aigrader-qchip aigrader-qchip-done'
+                    );
+                    continue;
+                }
+                $target = $active
+                    ? new moodle_url($url, ['qslot' => 0])
+                    : new moodle_url($url, ['qslot' => $c['slot']]);
+                echo html_writer::link(
+                    $target,
+                    s($label) . ' <span class="mds-badge mds-badge--pill mds-badge--secondary">'
+                        . get_string('qchip_left', 'quiz_aigrader', $c['left']) . '</span>',
+                    [
+                        'class' => 'aigrader-qchip' . ($active ? ' is-active' : ''),
+                        'aria-current' => $active ? 'true' : 'false',
+                        'data-slot' => $c['slot'],
+                    ]
+                );
+            }
+            echo html_writer::end_tag('nav');
+        }
+
+        if (!empty($meta['learner'])) {
+            echo html_writer::div(
+                '<i class="fa-solid fa-filter ag-icon-sm" aria-hidden="true"></i> '
+                    . get_string('onelearner', 'quiz_aigrader', (object)[
+                        'shown' => html_writer::tag('strong', $meta['shown']),
+                        'total' => $meta['total'],
+                        'name' => html_writer::tag('strong', s($meta['learner'])),
+                    ])
+                    . ' ' . html_writer::link(
+                        new moodle_url($url, ['search' => '']),
+                        get_string('onelearner_clear', 'quiz_aigrader'),
+                        ['class' => 'aigrader-onelearner-clear']
+                    ),
+                'aigrader-onelearner ag-flex-center ag-gap-sm'
+            );
+        }
     }
 
     /**
@@ -1703,7 +1920,7 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
                 'total' => $total,
             ]), 'aigrader-queue-count');
         }
-        if ($search !== '') {
+        if ($search !== '' && empty($this->queuemeta['learner'])) {
             echo html_writer::div(
                 s(get_string('search_active', 'quiz_aigrader', $search)) . ' '
                     . html_writer::link(new moodle_url($pageurl, ['search' => '']), get_string('search_clear', 'quiz_aigrader')),
