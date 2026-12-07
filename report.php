@@ -1868,6 +1868,7 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
                         'class' => 'aigrader-qchip' . ($active ? ' is-active' : ''),
                         'aria-current' => $active ? 'true' : 'false',
                         'data-slot' => $c['slot'],
+                        'data-left' => $c['left'],
                     ]
                 );
             }

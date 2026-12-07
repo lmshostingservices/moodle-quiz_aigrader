@@ -1828,6 +1828,29 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification', 'core/log'],
     }
 
     /**
+     * One fewer answer left on a question's chip; at none left, the chip says it is all marked.
+     *
+     * @param {Number} slot The slot of the question just approved.
+     * @return {void}
+     */
+    function countDownQuestionChip(slot) {
+        const $chip = $(`.aigrader-qchip[data-slot="${slot}"]`);
+        if (!$chip.length) {
+            return;
+        }
+        const $badge = $chip.find('.mds-badge');
+        const left = Math.max(0, (parseInt($chip.attr('data-left'), 10) || 0) - 1);
+        $chip.attr('data-left', left);
+        if (left > 0) {
+            $badge.text(strings.qchip_left.replace('{$a}', left));
+            return;
+        }
+        $chip.addClass('aigrader-qchip-done');
+        $badge.removeClass('mds-badge--secondary').addClass('mds-badge--success').text(strings.qchip_allmarked);
+        $chip.prepend('<i class="fa-solid fa-circle-check ag-icon-sm" aria-hidden="true"></i> ');
+    }
+
+    /**
      * Count the graded answers still waiting for approval, on the Approve all graded button.
      *
      * @return {void}
@@ -2133,6 +2156,7 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification', 'core/log'],
             // closes after a moment, unless the bar has already moved on to the next answer.
             renderDecision(id, 'approved');
             $(`.aigrader-card[data-rowid="${id}"]`).addClass('aigrader-row-approved');
+            countDownQuestionChip(slot);
             updateEssayCount();
             setTimeout(() => {
                 if (currentId !== id) {
@@ -2639,6 +2663,8 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification', 'core/log'],
         'stickybar_question',
         'stickybar_position',
         'ai_grade',
+        'qchip_left',
+        'qchip_allmarked',
     ];
 
     /**
