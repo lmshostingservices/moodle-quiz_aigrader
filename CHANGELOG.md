@@ -7,6 +7,9 @@
   empty box when the site's theme uses Bootstrap 5 styles (Moodle 4.x wraps admin dropdowns in a
   `form-select` container that those themes style as a dropdown). The extra box is gone and the
   "Default:" text has room. Only the plugin's own settings page is touched.
+- **Grade all essays count:** the count on the button only ever covered the page on screen (50 by default),
+  while the question chips count every page, so the two never added up. The button now says "50 of 100"
+  when the view runs to more than one page, and its tooltip says how to grade the rest.
 
 Nothing to do after upgrading. No database changes.
 

@@ -1056,6 +1056,9 @@ class quiz_aigrader_report extends quiz_aigrader_report_base {
             [
                 'id' => 'aigrader-gradeall-btn',
                 'type' => 'button',
+                // How many answers the current view holds across every page, so the count on
+                // the button can say "50 of 100" instead of looking like the whole queue.
+                'data-queue-total' => (int)($this->queuemeta['shown'] ?? 0),
                 'title' => get_string('grade_all_hint', 'quiz_aigrader'),
                 'class' => 'mds-btn btn btn-primary mds-btn--size-md aigrader-btn aigrader-btn-primary ag-btn-base ag-btn-primary',
             ]

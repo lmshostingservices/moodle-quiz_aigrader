@@ -2239,7 +2239,16 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification', 'core/log'],
     function updateEssayCount() {
         // Count ungraded essays (for Grade All)
         const ungradedCount = $('.aigrader-card:not(.aigrader-search-hidden) .aigrader-grade-btn:not(:disabled)').length;
-        $('#aigrader-essay-count').text(ungradedCount);
+        // Grade All works on the page on screen. When the view runs to more pages, say so in
+        // the count ("50 of 100"), so it is not read as the whole queue.
+        const queueTotal = parseInt($('#aigrader-gradeall-btn').data('queueTotal'), 10) || 0;
+        const onPage = $('.aigrader-card').length;
+        if (queueTotal > onPage && strings.grade_all_of) {
+            $('#aigrader-essay-count').text(strings.grade_all_of
+                .replace('{$a->count}', ungradedCount).replace('{$a->total}', queueTotal));
+        } else {
+            $('#aigrader-essay-count').text(ungradedCount);
+        }
 
         // Disable Grade All button if no essays to grade
         if (ungradedCount === 0) {
@@ -2616,6 +2625,7 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification', 'core/log'],
     // apart. Keeping a second, positional list in step by hand is how a string ends up
     // displayed under the wrong name.
     const STRING_KEYS = [
+        'grade_all_of',
         'processing',
         'grading',
         'success',
