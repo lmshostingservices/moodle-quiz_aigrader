@@ -544,7 +544,7 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification', 'core/log'],
         const maxLabel = formatMark(marks[marks.length - 1]);
         return marks.map(function(m) {
             const selected = m === closest ? ' selected' : '';
-            return `<option value="${formatMark(m)}"${selected}>${formatMark(m)}/${maxLabel}</option>`;
+            return `<option value="${formatMark(m)}"${selected}>${formatMark(m)} / ${maxLabel}</option>`;
         }).join('');
     }
 
@@ -1162,8 +1162,9 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification', 'core/log'],
         // on the server before it is saved (Moodle's HTML cleaner removes SVG, flex layout and
         // display rules), so everything here uses only markup that survives cleaning: a small
         // presentational table for alignment, colours, borders and radii.
+        // One icon per card, in a round chip of the same size for all three; the items under it
+        // take a plain dot in the card's colour, so the icon is not repeated on every line.
         const icons = {success: '&#10003;', warning: '!', info: '&#8594;'};
-        const bullets = {success: '&#10003;', warning: '&#8599;', info: '&#8594;'};
 
         // Palette for the section cards.
         // Palette from the LMS Labs design system. Values are precomputed rather than
@@ -1222,24 +1223,26 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification', 'core/log'],
             html += '<div class="' + s.cardClass + '" style="background:' + s.bg + ';border:' + s.border +
                 ';border-radius:12px;padding:16px 18px;margin:0 0 12px 0;">';
 
-            // Title row: a tinted chip holding the marker, then the heading.
-            html += '<p class="feedback-card-title" style="margin:0 0 10px 0;">';
-            html += '<span style="background:' + s.chipBg + ';color:' + s.accent + ';border-radius:999px;' +
-                'padding:2px 7px;margin-right:8px;font-size:12px;font-weight:700;">' + icon + '</span>';
-            html += '<span style="font-size:14px;font-weight:700;color:' + s.titleColor + ';">' +
-                escapeHtml(section.title) + '</span>';
-            html += '</p>';
+            // Title row: a round chip of fixed size holding the icon, then the heading. A small
+            // table keeps the chip round and centred after Moodle's HTML cleaner has run.
+            html += '<table class="feedback-card-title table-reboot" role="presentation" ' +
+                'style="border:0;border-collapse:separate;border-spacing:0;margin:0 0 10px 0;"><tbody style="border:0;">' +
+                '<tr style="border:0;">';
+            html += '<td style="width:24px;height:24px;min-width:24px;padding:0;border:0;border-radius:50%;' +
+                'background:' + s.chipBg + ';color:' + s.accent + ';text-align:center;vertical-align:middle;' +
+                'font-size:13px;font-weight:700;line-height:24px;">' + icon + '</td>';
+            html += '<td style="padding:0 0 0 10px;border:0;vertical-align:middle;font-size:14px;font-weight:700;' +
+                'line-height:1.4;color:' + s.titleColor + ';">' + escapeHtml(section.title) + '</td>';
+            html += '</tr></tbody></table>';
 
             if (section.items.length > 0) {
-                // Each item carries a small marker in the section's colour: a tick for what went
-                // well, an upward arrow for what to improve, a forward arrow for next time.
+                // Each item carries a small dot in the card's colour, lined up under the chip.
                 html += '<table class="feedback-card-list table-reboot" role="presentation" ' +
                     'style="border:0;border-collapse:collapse;width:100%;margin:0;"><tbody style="border:0;">';
                 for (const item of section.items) {
                     html += '<tr class="feedback-card-item" style="border:0;">';
-                    html += '<td class="feedback-bullet" style="width:22px;border:0;padding:0 0 6px 0;vertical-align:top;' +
-                        'font-weight:700;font-size:14px;line-height:1.65;color:' + s.accent + ';">' +
-                        (bullets[section.type] || bullets.info) + '</td>';
+                    html += '<td class="feedback-bullet" style="width:34px;border:0;padding:0 0 6px 0;vertical-align:top;' +
+                        'text-align:center;font-size:9px;line-height:23px;color:' + s.accent + ';">&#9679;</td>';
                     html += '<td style="border:0;padding:0 0 6px 0;vertical-align:top;font-size:14px;line-height:1.65;' +
                         'color:' + TEXT + ';">' + escapeHtml(item) + '</td>';
                     html += '</tr>';
@@ -1555,11 +1558,7 @@ define(['jquery', 'core/ajax', 'core/str', 'core/notification', 'core/log'],
                             </span>
                             <button type="button" data-id="${id}"
                                     class="${BTN_SM_OUTLINE} aigrader-toggle-edit-btn">
-                                <svg class="ag-icon-xs" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"
-                                     fill="none" stroke="currentColor" stroke-width="2">
-                                    <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
-                                    <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
-                                </svg>
+                                <i class="fa-solid fa-pen ag-icon-sm" aria-hidden="true"></i>
                                 ${escapeHtml(strings.edit)}
                             </button>
                             <span class="aigrader-edit-actions" id="edit-actions-${id}" hidden>

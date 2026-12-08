@@ -6476,3 +6476,16 @@
     flex: 1 1 260px;
     max-width: 480px;
 }
+
+/* The Edit button beside the grade: a readable pencil, and level with the grade field. */
+.aigrader-container .mds-btn.btn.aigrader-toggle-edit-btn {
+    align-self: flex-end;
+    min-height: 38px;
+}
+
+.aigrader-container .mds-btn.btn.aigrader-toggle-edit-btn .fa-pen {
+    width: auto;
+    height: auto;
+    font-size: 0.8125rem;
+    margin-right: 4px;
+}

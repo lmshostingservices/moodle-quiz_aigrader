@@ -1,5 +1,18 @@
 # Changelog
 
+## 5.5.1 - 2026-12-08
+
+### Changed
+- **Tidier feedback icons.** Each feedback card (What you did well, Areas for improvement, Next steps)
+  now has one round icon of the same size beside its heading, and the points under it take a plain
+  dot in the card's colour instead of repeating a tick or arrow on every line. Learners see the same
+  on their review page.
+- **Edit button beside the grade** has a readable pencil and sits level with the grade field.
+- **Grade dropdown** reads "6 / 10", the same as everywhere else.
+
+Nothing to do after upgrading. No database changes. Feedback already approved keeps the look it was
+saved with.
+
 ## 5.5.0 - 2026-12-07
 
 Built to make marking quicker and calmer for teachers.
