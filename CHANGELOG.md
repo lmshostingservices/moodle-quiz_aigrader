@@ -1,5 +1,17 @@
 # Changelog
 
+## 5.5.2 - 2026-12-10
+
+### Fixed
+- **The API key no longer appears in a URL.** On a site that grades with its own AI and also holds
+  an LMS Labs Site ID and key, the plugin fetched the quiz's extra instructions from LMS Labs with
+  the key in the query string as well as in the Authorization header, so the key could be written
+  to web server and proxy logs. The key now travels only in the Authorization header, as on every
+  other request. Sites that were affected should rotate their LMS Labs API key once after
+  upgrading, because earlier logs may hold the old one.
+
+Nothing else changes. No database changes.
+
 ## 5.5.1 - 2026-12-08
 
 ### Changed

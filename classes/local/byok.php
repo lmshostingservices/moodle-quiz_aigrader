@@ -493,12 +493,26 @@ Keep each feedback section to 2-3 concise, actionable sentences.";
         $curl->setHeader(['Accept: application/json', 'Authorization: Bearer ' . $apikey]);
         $body = $curl->get(
             $apibase . '/api/quiz-settings',
-            ['siteId' => $siteid, 'apiKey' => $apikey, 'quizId' => $quizid],
+            self::quiz_settings_query($siteid, $quizid),
             ['CURLOPT_TIMEOUT' => 8]
         );
         $data = json_decode((string) $body, true);
         return (!$curl->get_errno() && !empty($data['ok'])) ? trim((string) ($data['settings']['extraInstructions'] ?? '')) :
             '';
+    }
+
+    /**
+     * The query string for the quiz-settings request.
+     *
+     * The API key is never part of it: a key in a URL ends up in web server and proxy logs. It travels
+     * only in the Authorization header.
+     *
+     * @param string $siteid
+     * @param int $quizid
+     * @return array
+     */
+    public static function quiz_settings_query(string $siteid, int $quizid): array {
+        return ['siteId' => $siteid, 'quizId' => $quizid];
     }
 
     /**

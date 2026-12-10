@@ -63,6 +63,16 @@ final class byok_test extends \advanced_testcase {
     }
 
     /**
+     * The quiz-settings request must never carry the API key in its URL.
+     */
+    public function test_quiz_settings_query_has_no_api_key(): void {
+        $query = \quiz_aigrader\local\byok::quiz_settings_query('SITE-1', 7);
+        $this->assertSame(['siteId' => 'SITE-1', 'quizId' => 7], $query);
+        $this->assertArrayNotHasKey('apiKey', $query);
+        $this->assertArrayNotHasKey('apikey', array_change_key_case($query));
+    }
+
+    /**
      * Make the provider answer with this JSON.
      *
      * @param array $answer
